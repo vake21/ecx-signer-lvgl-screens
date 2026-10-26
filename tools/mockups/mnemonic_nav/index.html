@@ -1,0 +1,1292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mnemonic Keyboard Navigation</title>
+<style>
+  /* The SeedSigner app's own fonts (copied from seedsigner/resources/fonts), served
+     locally so the mockup works offline on the LAN. */
+  @font-face { font-family: Inconsolata; font-weight: 600; src: url(fonts/Inconsolata-SemiBold.ttf) format("truetype"); }
+  @font-face { font-family: "Open Sans"; font-weight: 600; src: url(fonts/OpenSans-SemiBold.ttf) format("truetype"); }
+  :root {
+    --bg: #121212; --panel: #1a1a1a; --panel2: #222; --line: #303030;
+    --text: #e8e8e8; --dim: #9a9a9a; --accent: #ff9f0a; --ok: #4f9e54; --err: #e0533d; --warn: #ffd60a;
+    color-scheme: dark;   /* a deliberately dark device mockup, one look in either host theme */
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding-block: 12px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    background: var(--panel); border-bottom: 1px solid var(--line); }
+  header .brand { color: var(--accent); font-weight: 700; font-size: 18px; }
+  header .hint { color: var(--dim); font-size: 14px; margin-right: auto; }
+  .group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .group > span { color: var(--dim); font-size: 14px; }
+  input, select, button { font: inherit; font-size: 15px; color: var(--text); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; }
+  input { width: 9em; }
+  button { cursor: pointer; }
+  button:hover { border-color: #555; }
+  #share-group.wide { flex: 1 1 100%; flex-wrap: nowrap; }
+  #share-group.wide #share-field { flex: 1 1 auto; min-width: 0; }
+  .chip { padding: 3px 9px; border-radius: 999px; font-family: Inconsolata, ui-monospace, monospace; }
+
+  main { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 16px; padding-block: 16px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .panel, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    display: flex; flex-direction: column; gap: 10px; }
+  .panel { min-width: 300px; }
+  .side { display: flex; flex-direction: column; gap: 16px; width: 340px; max-width: 100%; }
+  .card h2 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); font-weight: 600; }
+  .card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card-head h2 { margin-right: auto; }
+  .panel-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .panel select { min-width: 0; }
+  .desc { margin: 0; color: var(--dim); font-size: 14px; line-height: 1.4; }
+  .options { display: none; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; color: var(--dim);
+    padding: 8px 10px; background: var(--panel2); border-radius: 8px; }
+  .options.open { display: flex; }
+  .options label { display: flex; align-items: center; gap: 6px; }
+  .options input[type=range] { width: 110px; }
+  .options [data-only] { display: none; }
+
+  .device { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .screen-wrap { position: relative; overflow: hidden; background: #000; border: 1px solid var(--line);
+    border-radius: 6px; }
+  .controls { display: flex; gap: 28px; align-items: center; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 5px; }
+  .dpad button, .sidekeys button { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .dpad button { width: 46px; height: 46px; padding: 0; font-size: 18px; border-radius: 8px; }
+  .dpad .center { font-size: 12px; }
+  .sidekeys { display: flex; flex-direction: column; gap: 8px; }
+  .sidekeys button { width: 64px; height: 40px; font-size: 14px; }
+  .status { font-size: 14px; color: var(--dim); display: flex; flex-direction: column; gap: 4px; }
+  .status .now { color: var(--text); }
+  .status .result.ok { color: var(--ok); }
+  .status .result.bad { color: var(--err); }
+
+  /* Practice seed */
+  .warn { margin: 0; font-size: 13px; line-height: 1.45; color: var(--warn); border: 1px solid rgba(255, 214, 10, .35);
+    background: rgba(255, 214, 10, .07); border-radius: 8px; padding: 8px 10px; }
+  .seed-words { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .seed-words li { display: flex; flex-direction: column; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px;
+    cursor: pointer; font-family: Inconsolata, ui-monospace, monospace; font-size: 17px; line-height: 1.2; }
+  .seed-words li:hover { border-color: #555; }
+  .seed-words .n { font-family: system-ui, sans-serif; font-size: 11px; color: var(--dim); }
+  .seed-words .p { font-family: system-ui, sans-serif; font-size: 11px; }
+  .seed-words li.current { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .seed-words li.ok { color: var(--ok); }
+  .seed-words li.bad { color: var(--err); }
+  .seed-summary { font-size: 14px; color: var(--dim); }
+
+  /* --- The 240x240 screen, drawn in device pixels and scaled as a whole --- */
+  .screen { position: absolute; left: 0; top: 0; width: 240px; height: 240px; overflow: hidden; background: #000;
+    transform-origin: 0 0; font-family: Inconsolata, ui-monospace, monospace; font-weight: 600; }
+  .back { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; border-radius: 8px;
+    background: #2c2c2c; color: #e8e8e8; display: flex; align-items: center; justify-content: center; }
+  .back.focused { background: var(--accent); color: #000; }
+  .title { position: absolute; left: 0; right: 0; top: 8px; height: 32px; display: flex; align-items: center;
+    justify-content: center; font-family: "Open Sans", system-ui, sans-serif; font-weight: 600; font-size: 19px;
+    color: #f8f8f8; white-space: nowrap; pointer-events: none; }
+  .entry { position: absolute; left: 8px; top: 48px; width: 120px; height: 31px; background: #2c2c2c;
+    border: 2px solid var(--accent); border-radius: 4px; display: flex; align-items: center; padding-left: 5px;
+    font-size: 24px; line-height: 1; color: #f8f8f8; overflow: hidden; white-space: pre; }
+  .entry .caret { width: 2px; height: 20px; background: #fff; margin-left: 1px; flex: none; }
+  /* Block cursor holding the previewed (not yet locked-in) letter, one character cell
+     wide and full height; empty when nothing is previewed. orange = the first Python
+     mnemonic entry (2022-03, accent block + black letter); gray = the Python app today
+     (#666 block + orange letter). */
+  .entry .block-cursor { align-self: stretch; flex: none; width: calc(1ch + 4px); margin: 1px 0 1px 1px;
+    border-radius: 2px; display: flex; align-items: center; justify-content: center; }
+  .entry .block-cursor.orange { background: var(--accent); color: #000; }
+  .entry .block-cursor.gray { background: #666; color: var(--accent); }
+  .key, .cursor { position: absolute; border-radius: 4px; display: flex; align-items: center; justify-content: center;
+    font-size: 24px; line-height: 1; transition-timing-function: cubic-bezier(.2, .7, .2, 1); }
+  .key { z-index: 1; transition-property: left, top, width, height, opacity, transform, background-color, color; }
+  .key.on { background: #2c2c2c; color: #e8e8e8; }
+  .key.off { background: #141414; color: #555; }
+  .key.del { color: var(--accent); }
+  .key.gone { opacity: 0; transform: scale(.35); }
+  .key svg, .cursor svg { width: 70%; max-width: 21px; height: auto; }
+  .key .del-x { stroke: #2c2c2c; }
+  .cursor { z-index: 3; transition-property: left, top, width, height, opacity; }
+  .cursor.on { background: var(--accent); color: #000; }
+  .cursor.on .del-x { stroke: var(--accent); }
+  .cursor.off { border: 2px solid var(--accent); color: transparent; }
+  .cursor.hidden { opacity: 0; }
+  .band { position: absolute; z-index: 2; background: rgba(255, 159, 10, .2); border-radius: 5px;
+    transition-property: left, top, width, height, opacity; transition-timing-function: cubic-bezier(.2, .7, .2, 1); }
+  .band.hidden { opacity: 0; }
+  .match { position: absolute; left: 144px; height: 22px; line-height: 22px; font-size: 22px; color: #ddd; white-space: nowrap; }
+  .hl { position: absolute; left: 136px; top: 108px; width: 112px; height: 24px; border-radius: 4px; z-index: 4;
+    background: var(--accent); color: #000; font-size: 22px; display: flex; align-items: center; padding-left: 8px; }
+  .arrow { position: absolute; left: 192px; width: 56px; height: 24px; border-radius: 4px; z-index: 5;
+    background: #2c2c2c; color: #f8f8f8; display: flex; align-items: center; padding-left: 16px; }
+  .arrow.flash { background: var(--accent); color: #000; }
+  .matches.hidden { display: none; }
+
+  @media (prefers-reduced-motion: reduce) { .key, .cursor, .band { transition-duration: 0s !important; } }
+  @media (max-width: 700px) { .panel { min-width: 0; width: 100% !important; } .side { width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">Mnemonic keyboard navigation</span>
+  <span class="hint">Arrows move · Enter selects · 1 / 2 / 3 = KEY1 / KEY2 / KEY3</span>
+  <div class="group">
+    <span>Zoom</span>
+    <select id="zoom">
+      <option value="auto">Auto</option><option value="1">1×</option><option value="1.5">1.5×</option>
+      <option value="2">2×</option><option value="2.5">2.5×</option><option value="3">3×</option>
+    </select>
+  </div>
+  <div class="group" id="share-group">
+    <span id="share-label" hidden>Link to this setup</span>
+    <input id="share-field" readonly hidden aria-label="Link to this setup">
+    <button id="copy-link" title="Copy a link that reproduces this exact configuration">Copy link</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="device-panel">
+    <div class="panel-head">
+      <select class="mode" id="mode" title="Navigation mode">
+        <optgroup label="Candidates">
+          <option value="today">Today: free float</option>
+          <option value="lines">Skip empty lines</option>
+          <option value="collapse">Collapse empty lines</option>
+          <option value="packed">Pack each row</option>
+          <option value="reflow">Reflow active letters</option>
+        </optgroup>
+        <optgroup label="Reference">
+          <option value="v087">v0.8.7 (released)</option>
+          <option value="skipA">Skip A: LVGL disabled keys</option>
+          <option value="skipB">Skip B: nearest active key</option>
+          <option value="bands">Bands</option>
+        </optgroup>
+      </select>
+      <select class="placement" id="placement" title="Where the cursor goes after a letter is locked in">
+        <option value="stay">After lock-in: stay (today)</option>
+        <option value="nearest">After lock-in: nearest active</option>
+        <option value="frequent">After lock-in: most common next</option>
+        <option value="best">After lock-in: fewest expected moves</option>
+      </select>
+      <button class="more">Options</button>
+    </div>
+    <div class="options">
+      <label><input type="checkbox" id="opt-firstLetter" data-opt="firstLetter"> Use placement for the first letter too</label>
+      <label>Cursor slide
+        <select id="opt-slide" data-opt="slide">
+          <option value="off">off</option><option value="jumps">placement jumps</option><option value="always">every press</option>
+        </select>
+      </label>
+      <label>Slide <input type="range" min="60" max="500" step="10" id="opt-slideMs" data-opt="slideMs"> <span data-show="slideMs"></span></label>
+      <label>Text cursor
+        <select id="opt-pending" data-opt="pending">
+          <option value="orange">orange block (early SeedSigner)</option>
+          <option value="gray">gray block (Python app today)</option>
+          <option value="same">bar after the text (LVGL today)</option>
+        </select>
+      </label>
+      <label data-only="lines collapse packed reflow">Horizontal wrap
+        <select id="opt-hwrap" data-opt="hwrap">
+          <option value="row">within the row</option><option value="reading">onto the next row</option><option value="stop">off</option>
+        </select>
+      </label>
+      <label data-only="today lines collapse packed reflow"><input type="checkbox" id="opt-vwrap" data-opt="vwrap"> Vertical wrap (through the back button)</label>
+      <label data-only="packed"><input type="checkbox" id="opt-closeRows" data-opt="closeRows"> Close up empty rows</label>
+      <label data-only="collapse packed reflow"><input type="checkbox" id="opt-grow" data-opt="grow"> Keys grow as the grid shrinks</label>
+      <label data-only="collapse packed reflow">Animation <input type="range" min="0" max="1200" step="25" id="opt-reflowMs" data-opt="reflowMs"> <span data-show="reflowMs"></span></label>
+      <label data-only="bands"><input type="checkbox" id="opt-goalMemory" data-opt="goalMemory"> Goal memory</label>
+      <button id="reset-settings" type="button" title="Forget this browser's saved settings">Reset to defaults</button>
+    </div>
+    <p class="desc"></p>
+    <div class="device">
+      <div class="screen-wrap"><div class="screen"></div></div>
+      <div class="controls">
+        <div class="dpad">
+          <span></span><button data-act="up" tabindex="-1">▲</button><span></span>
+          <button data-act="left" tabindex="-1">◀</button><button class="center" data-act="press" tabindex="-1">OK</button><button data-act="right" tabindex="-1">▶</button>
+          <span></span><button data-act="down" tabindex="-1">▼</button><span></span>
+        </div>
+        <div class="sidekeys">
+          <button data-act="k1" tabindex="-1">KEY1</button>
+          <button data-act="k2" tabindex="-1">KEY2</button>
+          <button data-act="k3" tabindex="-1">KEY3</button>
+        </div>
+      </div>
+    </div>
+    <div class="status">
+      <div class="now"></div>
+      <div class="result">&nbsp;</div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="card">
+      <div class="card-head">
+        <h2>Practice seed</h2>
+        <select id="seed-size" title="Number of words"><option value="12">12 words</option><option value="24">24 words</option></select>
+        <button id="new-seed">New seed</button>
+      </div>
+      <p class="warn">For typing practice only. This seed is deliberately invalid.</p>
+      <ol class="seed-words" id="seed-words"></ol>
+      <div class="seed-summary" id="seed-summary"></div>
+    </section>
+    <section class="card">
+      <h2>Jump to a prefix</h2>
+      <div class="group">
+        <input id="prefix" placeholder="e.g. ble" autocomplete="off" spellcheck="false">
+        <button id="load-prefix">Load</button>
+        <button id="restart-word">Restart word</button>
+      </div>
+      <div class="group" id="chips"><span>Try:</span></div>
+    </section>
+  </aside>
+</main>
+
+<script src="wordlist.js"></script>
+<script src="nav.js"></script>
+<script src="practice_seed.js"></script>
+<script>
+'use strict';
+
+const Nav = window.MnemonicNav;
+const WORDS = window.BIP39_ENGLISH;
+const DEL = Nav.DEL;
+
+// Keyboard area of the 240x240 screen (measured from the LVGL render): six columns
+// and five rows of keys with 2 px gaps.
+const AREA = { x: 8, y: 88, w: 120, h: 144 };
+const GAP = 2;
+const KEY_W = (AREA.w - 5 * GAP) / 6;
+const KEY_H = (AREA.h - 4 * GAP) / 5;
+const GROW_MAX = 40;     // largest key edge when "keys grow" is on
+const PANEL_CHROME = 26; // panel padding + border around the screen
+const SIDE_WIDTH = 340;  // the practice seed column
+
+const LAYOUT_MODES = new Set(['collapse', 'packed', 'reflow']);
+const NAV_MODE = { v087: 'v087', today: 'free', lines: 'lines', skipA: 'lvgl', skipB: 'spatial', bands: 'bands' };
+
+const MODE_INFO = {
+  v087: 'The released v0.8.7 keyboard. Every key is reachable; dimmed keys just can\'t be typed. LEFT/RIGHT wrap within the row; '
+    + 'UP/DOWN past the edge go to the back button. A letter is previewed only once the cursor moves onto it, a dimmed key '
+    + 'keeps the last preview, and the word list appears from the first letter.',
+  today: "Today's screen. Every key is reachable; dimmed keys just can't be typed. LEFT/RIGHT continue onto the next row.",
+  lines: 'Like today, but a press passes over any row or column with no active letter. The cursor never moves sideways.',
+  collapse: 'Rows and columns with no active letter disappear; the remaining keys keep their arrangement.',
+  packed: 'Each row keeps only its own active letters, alphabetical and slid left, so a letter is always in its home row. '
+    + 'UP/DOWN go to the nearest key in the next row.',
+  reflow: 'Only the active letters remain, alphabetical, packed into a near-square grid. DEL is always the last key.',
+  skipA: 'What LVGL gives for free if inactive keys are disabled: LEFT/RIGHT step through the alphabet across rows, UP/DOWN stay in the column.',
+  skipB: 'Jumps to the nearest active key in the pressed direction (the Android D-pad rule). LEFT/RIGHT never leave the row.',
+  bands: 'The band you push moves to the next row or column holding an active key; the other band snaps to the nearest active key there.',
+};
+const PLACEMENT_INFO = {
+  stay: 'After a lock-in the cursor stays where it was (or, if that key disappeared, the nearest active letter).',
+  nearest: 'After a lock-in the cursor moves to the closest active letter (a tie goes to the one with fewer expected presses).',
+  frequent: 'After a lock-in the cursor moves to the letter that continues the most remaining words.',
+  best: 'After a lock-in the cursor moves to the letter with the fewest expected presses to the next letter.',
+};
+const STILL_VALID_NOTE = ' A typed letter that can repeat (the second p in "apple") always stays selected.';
+
+const DEFAULT_CONFIG = {
+  mode: 'packed', placement: 'nearest', firstLetter: false, slide: 'jumps', slideMs: 160, pending: 'gray',
+  grow: true, reflowMs: 450, goalMemory: true, closeRows: false,
+  // Wraparound, per mode. Horizontal: packed rows wrap within the row (a row is a
+  // letter's identity there); the even grids continue onto the next row as today's
+  // screen does. Vertical wraps through the back button, as the Python keyboard does;
+  // "today" keeps today's screen (no vertical wrap) unless switched on.
+  hwrap: { lines: 'reading', collapse: 'reading', packed: 'row', reflow: 'reading' },
+  vwrap: { today: false, lines: true, collapse: true, packed: true, reflow: true },
+};
+const HWRAP_MODES = ['lines', 'collapse', 'packed', 'reflow'];
+const VWRAP_MODES = ['today', 'lines', 'collapse', 'packed', 'reflow'];
+const CHIPS = ['ble', 'bo', 'ch', 'in', 'sy', 'lad', 'tra', 'app'];
+const STORAGE_KEY = 'mnemonic-nav-mockup:v5';
+
+// --- Word statistics -------------------------------------------------------------
+
+const countCache = new Map();
+function nextCounts(prefix) {
+  if (!countCache.has(prefix)) {
+    const counts = {};
+    for (const word of WORDS) {
+      if (word.length > prefix.length && word.startsWith(prefix)) {
+        const letter = word[prefix.length];
+        counts[letter] = (counts[letter] || 0) + 1;
+      }
+    }
+    countCache.set(prefix, counts);
+  }
+  return countCache.get(prefix);
+}
+
+// The screen treats the first letter as unconstrained (all 26), so match it.
+function alphabetFor(prefix) {
+  return prefix ? Object.keys(nextCounts(prefix)).sort().join('') : Nav.LETTERS;
+}
+
+// --- Layouts ---------------------------------------------------------------------
+// A layout maps every key id to { visible, row, navRow, col, span, x, y, w, h } and
+// lists the visible keys in reading order (order) and by navigation row (rows). row is
+// where the key is drawn; navRow skips rows left blank on screen.
+
+function rectAt(col, row, span, keyW, keyH) {
+  return { x: AREA.x + col * (keyW + GAP), y: AREA.y + row * (keyH + GAP), w: span * keyW + (span - 1) * GAP, h: keyH };
+}
+
+function keySize(cols, rows, grow) {
+  if (!grow) return [KEY_W, KEY_H];
+  return [Math.min(GROW_MAX, (AREA.w - (cols - 1) * GAP) / cols), Math.min(GROW_MAX, (AREA.h - (rows - 1) * GAP) / rows)];
+}
+
+function finishLayout(keys) {
+  const visible = Object.values(keys).filter((k) => k.visible);
+  for (const key of visible) if (key.navRow === undefined) key.navRow = key.row;
+  visible.sort((a, b) => a.navRow - b.navRow || a.col - b.col);
+  const rows = [];
+  for (const key of visible) (rows[key.navRow] = rows[key.navRow] || []).push(key.id);
+  return { keys, order: visible.map((k) => k.id), rows };
+}
+
+function fullLayout() {
+  const keys = {};
+  for (const key of Nav.KEYS) {
+    const span = key.c1 - key.c0 + 1;
+    keys[key.id] = Object.assign({ id: key.id, visible: true, row: key.row, col: key.c0, span }, rectAt(key.c0, key.row, span, KEY_W, KEY_H));
+  }
+  return finishLayout(keys);
+}
+
+// Drop every row and column with no active letter; keep the rest in place relative to
+// each other. The bottom row always stays (DEL lives there).
+function collapseLayout(alphabet, grow) {
+  const active = (id) => alphabet.indexOf(id) !== -1;
+  const letters = Nav.KEYS.filter((k) => k.id !== DEL);
+  const liveCols = [0, 1, 2, 3, 4, 5].filter((c) => letters.some((k) => k.c0 === c && active(k.id)));
+  const liveRows = [0, 1, 2, 3].filter((r) => letters.some((k) => k.row === r && active(k.id))).concat([4]);
+  const colIndex = new Map(liveCols.map((c, i) => [c, i]));
+  const delCols = liveCols.filter((c) => c === 2 || c === 3);
+  const delCol = delCols.length ? colIndex.get(delCols[0]) : liveCols.filter((c) => c < 2).length;
+  const delSpan = delCols.length || 1;
+  const cols = Math.max(liveCols.length, delCol + delSpan, 1);
+  const rows = liveRows.length;
+  const [keyW, keyH] = keySize(cols, rows, grow);
+
+  const keys = {};
+  for (const key of letters) {
+    const visible = liveRows.indexOf(key.row) !== -1 && colIndex.has(key.c0);
+    keys[key.id] = { id: key.id, visible };
+    if (visible) {
+      const row = liveRows.indexOf(key.row), col = colIndex.get(key.c0);
+      Object.assign(keys[key.id], { row, col, span: 1 }, rectAt(col, row, 1, keyW, keyH));
+    }
+  }
+  keys[DEL] = Object.assign({ id: DEL, visible: true, row: rows - 1, col: delCol, span: delSpan },
+    rectAt(delCol, rows - 1, delSpan, keyW, keyH));
+  return finishLayout(keys);
+}
+
+// Each row keeps only its own active letters, alphabetical and slid left; the bottom
+// row is the active y/z then DEL. Rows with no active letter stay on screen as blank
+// rows (so every letter keeps its home row's height) unless closeRows pulls the rest up.
+function packedLayout(alphabet, grow, closeRows) {
+  const lines = [];
+  for (let r = 0; r < 5; r++) {
+    const letters = Nav.KEYS.filter((k) => k.id !== DEL && k.row === r && alphabet.indexOf(k.id) !== -1).map((k) => k.id);
+    if (!letters.length && r < 4) { if (!closeRows) lines.push(null); continue; }
+    lines.push(letters);
+  }
+  const bottom = lines[lines.length - 1];
+  const cols = Math.max(bottom.length + 2, ...lines.slice(0, -1).filter(Boolean).map((line) => line.length));
+  const [keyW, keyH] = keySize(cols, lines.length, grow);
+
+  const keys = {};
+  for (const key of Nav.KEYS) keys[key.id] = { id: key.id, visible: false };
+  let navRow = 0;
+  lines.forEach((line, row) => {
+    if (!line) return;
+    line.forEach((id, col) => Object.assign(keys[id], { visible: true, row, navRow, col, span: 1 }, rectAt(col, row, 1, keyW, keyH)));
+    if (line === bottom) Object.assign(keys[DEL], { visible: true, row, navRow, col: line.length, span: 2 }, rectAt(line.length, row, 2, keyW, keyH));
+    navRow++;
+  });
+  return finishLayout(keys);
+}
+
+// Only the active letters, alphabetical, in a near-square grid; DEL is the last key
+// (two cells wide when the last row has room). With all 26 letters this reproduces
+// today's layout exactly.
+function reflowLayout(alphabet, grow) {
+  const letters = alphabet.split('').sort();
+  const n = letters.length;
+  const cols = Math.max(1, Math.ceil(Math.sqrt(n + 1)));
+  const used = n ? ((n - 1) % cols) + 1 : 0;
+  const lastRow = n ? Math.floor((n - 1) / cols) : 0;
+  let del;
+  if (!n) del = { row: 0, col: 0, span: Math.min(2, cols) };
+  else if (cols - used >= 2) del = { row: lastRow, col: used, span: 2 };
+  else if (cols - used === 1) del = { row: lastRow, col: used, span: 1 };
+  else del = { row: lastRow + 1, col: 0, span: Math.min(2, cols) };
+  const rows = del.row + 1;
+  const [keyW, keyH] = keySize(cols, rows, grow);
+
+  const keys = {};
+  for (const key of Nav.KEYS) keys[key.id] = { id: key.id, visible: false };
+  letters.forEach((letter, i) => {
+    const row = Math.floor(i / cols), col = i % cols;
+    Object.assign(keys[letter], { visible: true, row, col, span: 1 }, rectAt(col, row, 1, keyW, keyH));
+  });
+  Object.assign(keys[DEL], { visible: true }, del, rectAt(del.col, del.row, del.span, keyW, keyH));
+  return finishLayout(keys);
+}
+
+// The key in a grid row whose center is closest to `center` (in columns); ties go left.
+function nearestInRow(grid, row, center) {
+  let best = null, bestDistance = Infinity;
+  for (const id of grid.rows[row]) {
+    const key = grid.keys[id];
+    const distance = Math.abs(key.col + key.span / 2 - center);
+    if (distance < bestDistance - 1e-9) { best = id; bestDistance = distance; }
+  }
+  return best;
+}
+
+// Navigation over a collapsed/packed/reflowed layout: today's rules on the new grid.
+// LEFT/RIGHT past the end of a row, by hwrap: 'row' wraps to the other end of the same
+// row, 'reading' continues onto the next row in reading order (today's screen), 'stop'
+// stays put. UP/DOWN go to the key in the next row whose center is closest; UP from the
+// top row reaches the back button.
+function layoutMove(layout, nav, dir, hwrap) {
+  if (nav.back) return dir === 'down' ? { nav: Object.assign({}, nav, { back: false }), moved: true } : { nav, moved: false };
+  const current = layout.keys[nav.key];
+  if (dir === 'left' || dir === 'right') {
+    const step = dir === 'right' ? 1 : -1;
+    if (hwrap === 'reading') {
+      const count = layout.order.length;
+      if (count < 2) return { nav, moved: false };
+      const index = layout.order.indexOf(nav.key);
+      return { nav: Nav.initialState(layout.order[(index + step + count) % count]), moved: true };
+    }
+    const row = layout.rows[current.navRow];
+    const index = row.indexOf(nav.key) + step;
+    if (index >= 0 && index < row.length) return { nav: Nav.initialState(row[index]), moved: true };
+    if (hwrap === 'row' && row.length > 1) return { nav: Nav.initialState(row[(index + row.length) % row.length]), moved: true };
+    return { nav, moved: false };
+  }
+  const navRow = current.navRow + (dir === 'down' ? 1 : -1);
+  if (navRow < 0) return { nav: Object.assign({}, nav, { back: true }), moved: true };
+  if (navRow >= layout.rows.length) return { nav, moved: false };
+  return { nav: Nav.initialState(nearestInRow(layout, navRow, current.col + current.span / 2)), moved: true };
+}
+
+// The keys the cursor can rest on, by row, for the full-grid modes: every key today;
+// for "skip empty lines", only keys whose row and column still hold an active letter
+// (DEL always). Used to find the top and bottom rows for vertical wrap.
+function landingGrid(mode, alphabet) {
+  const full = fullLayout();
+  if (mode !== 'lines') return full;
+  const active = (id) => alphabet.indexOf(id) !== -1;
+  const letters = Nav.KEYS.filter((k) => k.id !== DEL);
+  const liveRow = (r) => r === 4 || letters.some((k) => k.row === r && active(k.id));
+  const liveCol = (c) => letters.some((k) => k.c0 === c && active(k.id));
+  const keys = {};
+  for (const key of Object.values(full.keys)) {
+    const visible = key.id === DEL || (liveRow(key.row) && liveCol(key.col));
+    keys[key.id] = Object.assign({}, key, { visible, navRow: undefined });
+  }
+  const live = [0, 1, 2, 3, 4].filter(liveRow);
+  for (const key of Object.values(keys)) if (key.visible) key.navRow = live.indexOf(key.row);
+  return finishLayout(keys);
+}
+
+// --- Icons -------------------------------------------------------------------------
+
+const ICON_DEL = '<svg viewBox="0 0 26 18"><path d="M8 1h15a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8L1 9z" fill="currentColor"/>'
+  + '<path class="del-x" d="M12 5.5l7 7M19 5.5l-7 7" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>';
+const chevron = (d) => '<svg viewBox="0 0 24 24" width="16" height="16"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_BACK = chevron('M15 4 7 12l8 8');
+const ICON_UP = chevron('M4 15l8-8 8 8');
+const ICON_DOWN = chevron('M4 9l8 8 8-8');
+
+// --- Practice seed ------------------------------------------------------------------
+
+const practice = {
+  words: [],
+  index: 0,
+  results: [],
+  current() { return this.index < this.words.length ? this.words[this.index] : null; },
+  generate(size) {
+    this.words = PracticeSeed.generate(size, WORDS, (n) => crypto.getRandomValues(new Uint16Array(n)));
+    this.index = 0;
+    this.results = [];
+  },
+  record(word, presses) {
+    if (!this.current()) return;
+    this.results[this.index] = { word, presses, ok: word === this.words[this.index] };
+    this.index++;
+  },
+};
+
+function renderPractice() {
+  const list = document.getElementById('seed-words');
+  list.innerHTML = '';
+  practice.words.forEach((word, i) => {
+    const item = document.createElement('li');
+    const result = practice.results[i];
+    item.className = i === practice.index ? 'current' : result ? (result.ok ? 'ok' : 'bad') : '';
+    const number = document.createElement('span'); number.className = 'n'; number.textContent = i + 1;
+    const text = document.createElement('span'); text.textContent = word;
+    item.append(number, text);
+    if (result) {
+      const note = document.createElement('span'); note.className = 'p';
+      note.textContent = (result.ok ? '✓ ' : '✗ ' + result.word + ' · ') + result.presses + ' presses';
+      item.appendChild(note);
+    }
+    item.title = 'Type this word next';
+    item.addEventListener('click', () => { practice.index = i; panel.lastResult = null; panel.newWord(''); renderPractice(); });
+    list.appendChild(item);
+  });
+  const done = practice.results.filter(Boolean);
+  const presses = done.reduce((sum, r) => sum + r.presses, 0);
+  const correct = done.filter((r) => r.ok).length;
+  const summary = document.getElementById('seed-summary');
+  if (!done.length) summary.textContent = 'Type the highlighted word, then accept it with KEY2.';
+  else summary.textContent = (practice.current() ? '' : 'Finished. ') + done.length + ' of ' + practice.words.length + ' entered · '
+    + correct + ' correct · ' + presses + ' presses (' + (presses / done.length).toFixed(1) + ' per word)';
+}
+
+// --- Panel -------------------------------------------------------------------------
+
+class Panel {
+  constructor(root, config) {
+    this.root = root;
+    this.cfg = config;
+    this.screen = root.querySelector('.screen');
+    this.wrap = root.querySelector('.screen-wrap');
+    this.buildScreen();
+    this.bindControls();
+    this.syncControls();
+  }
+
+  // ---- DOM ----
+
+  buildScreen() {
+    const s = this.screen;
+    s.innerHTML = '';
+    const add = (cls, html) => { const el = document.createElement('div'); el.className = cls; if (html) el.innerHTML = html; s.appendChild(el); return el; };
+    this.backEl = add('back', ICON_BACK);
+    this.titleEl = add('title');
+    this.entryEl = add('entry');
+    this.bandRow = add('band hidden');
+    this.bandCol = add('band hidden');
+    this.keyEls = {};
+    for (const key of Nav.KEYS) {
+      const el = add('key' + (key.id === DEL ? ' del' : ''), key.id === DEL ? ICON_DEL : key.id);
+      this.keyEls[key.id] = el;
+    }
+    this.cursorEl = add('cursor');
+    this.matchesEl = add('matches hidden');
+    const m = this.matchesEl;
+    const addTo = (cls, html) => { const el = document.createElement('div'); el.className = cls; if (html) el.innerHTML = html; m.appendChild(el); return el; };
+    this.dimAbove = [0, 1, 2].map((i) => { const el = addTo('match'); el.style.top = (120 - (i + 1) * 20 - 11) + 'px'; return el; });
+    this.dimBelow = [0, 1, 2, 3, 4, 5, 6].map((i) => { const el = addTo('match'); el.style.top = (120 + (i + 1) * 20 - 11) + 'px'; return el; });
+    this.hlEl = addTo('hl');
+    this.arrowUp = addTo('arrow', ICON_UP); this.arrowUp.style.top = '52px';
+    this.arrowDown = addTo('arrow', ICON_DOWN); this.arrowDown.style.top = '164px';
+  }
+
+  bindControls() {
+    const root = this.root;
+    for (const button of root.querySelectorAll('[data-act]')) {
+      button.addEventListener('pointerdown', (e) => { e.preventDefault(); this.input(button.dataset.act); });
+    }
+    root.querySelector('.more').addEventListener('click', (e) => { root.querySelector('.options').classList.toggle('open'); e.target.blur(); });
+    const onChange = (key, value) => {
+      if (key === 'hwrap' || key === 'vwrap') this.cfg[key] = Object.assign({}, this.cfg[key], { [this.cfg.mode]: value });
+      else this.cfg[key] = value;
+      saveConfig();
+      this.syncControls();
+      if (key === 'mode' || key === 'placement' || key === 'firstLetter' || key === 'goalMemory') {
+        // A navigation change starts the word over so every mode begins from a clean state.
+        this.newWord(this.locked);
+      } else if (key === 'grow' || key === 'closeRows') {
+        // A layout change re-flows the keys in place (animated).
+        this.layout = this.buildLayout();
+        this.render('layout');
+      } else if (key === 'pending') {
+        this.render('move');
+      }
+    };
+    root.querySelector('.mode').addEventListener('change', (e) => { onChange('mode', e.target.value); e.target.blur(); });
+    root.querySelector('.placement').addEventListener('change', (e) => { onChange('placement', e.target.value); e.target.blur(); });
+    for (const el of root.querySelectorAll('[data-opt]')) {
+      const key = el.dataset.opt;
+      el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {
+        const value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
+        onChange(key, value);
+        if (el.tagName === 'SELECT' || el.type === 'checkbox') el.blur();
+      });
+    }
+  }
+
+  syncControls() {
+    const root = this.root, cfg = this.cfg;
+    root.querySelector('.mode').value = cfg.mode;
+    root.querySelector('.placement').value = cfg.placement;
+    for (const el of root.querySelectorAll('[data-opt]')) {
+      const key = el.dataset.opt;
+      const value = key === 'hwrap' || key === 'vwrap' ? cfg[key][cfg.mode] : cfg[key];
+      if (el.type === 'checkbox') el.checked = !!value; else el.value = value;
+    }
+    for (const el of root.querySelectorAll('[data-show]')) el.textContent = cfg[el.dataset.show] + ' ms';
+    for (const el of root.querySelectorAll('[data-only]')) el.style.display = el.dataset.only.split(' ').indexOf(cfg.mode) !== -1 ? 'flex' : 'none';
+    root.querySelector('.desc').textContent = MODE_INFO[cfg.mode] + ' ' + PLACEMENT_INFO[cfg.placement] + STILL_VALID_NOTE;
+  }
+
+  // ---- Model ----
+
+  isLayoutMode() { return LAYOUT_MODES.has(this.cfg.mode); }
+
+  buildLayout() {
+    if (this.cfg.mode === 'collapse') return collapseLayout(this.alphabet, this.cfg.grow);
+    if (this.cfg.mode === 'packed') return packedLayout(this.alphabet, this.cfg.grow, this.cfg.closeRows);
+    if (this.cfg.mode === 'reflow') return reflowLayout(this.alphabet, this.cfg.grow);
+    return fullLayout();
+  }
+
+  isActive(id) { return id === DEL || this.alphabet.indexOf(id) !== -1; }
+
+  // One press of the joystick in this mode: { nav, moved }.
+  // With vertical wrap on, the back button sits on a vertical loop (the Python keyboard's
+  // cycle): DOWN past the bottom row lands on it, and from it DOWN goes to the top row
+  // and UP to the bottom row, at the column nearest the key the cursor came from.
+  move(nav, dir) {
+    const vertical = dir === 'up' || dir === 'down';
+    if (vertical && this.cfg.vwrap[this.cfg.mode]) {
+      if (nav.back) return { nav: Nav.initialState(this.edgeRowKey(dir === 'down' ? 'top' : 'bottom', nav.key)), moved: true };
+      const result = this.baseMove(nav, dir);
+      if (dir === 'down' && !result.moved) return { nav: Object.assign({}, nav, { back: true }), moved: true };
+      return result;
+    }
+    return this.baseMove(nav, dir);
+  }
+
+  baseMove(nav, dir) {
+    const mode = this.cfg.mode;
+    if (this.isLayoutMode()) return layoutMove(this.layout, nav, dir, this.cfg.hwrap[mode]);
+    const opts = { goalMemory: this.cfg.goalMemory, lineWrap: 'reading' };
+    if (mode === 'lines') {
+      if (this.cfg.hwrap.lines === 'stop') opts.noWrap = true;
+      else opts.lineWrap = this.cfg.hwrap.lines;
+    }
+    const result = Nav.move(NAV_MODE[mode], nav, dir, this.alphabet, opts);
+    return { nav: result.state, moved: result.moved };
+  }
+
+  edgeRowKey(which, fromKey) {
+    const grid = this.isLayoutMode() ? this.layout : landingGrid(this.cfg.mode, this.alphabet);
+    const from = grid.keys[fromKey] && grid.keys[fromKey].visible ? grid.keys[fromKey] : fullLayout().keys[fromKey];
+    return nearestInRow(grid, which === 'top' ? 0 : grid.rows.length - 1, from.col + from.span / 2);
+  }
+
+  // Presses needed from `startKey` to every key (BFS over this mode's moves).
+  distancesFrom(startKey) {
+    const start = Nav.initialState(startKey);
+    const distance = { [startKey]: 0 };
+    const seen = new Set([Nav.stateId(start)]);
+    const queue = [[start, 0]];
+    for (let head = 0; head < queue.length; head++) {
+      const [state, d] = queue[head];
+      for (const dir of Nav.DIRECTIONS) {
+        const result = this.move(state, dir);
+        if (!result.moved) continue;
+        const id = Nav.stateId(result.nav);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (!result.nav.back && distance[result.nav.key] === undefined) distance[result.nav.key] = d + 1;
+        queue.push([result.nav, d + 1]);
+      }
+    }
+    return distance;
+  }
+
+  // Scores every possible next letter as a cursor spot, on two counts:
+  //   likely  how many remaining words continue with it (higher = more likely next)
+  //   cost    expected presses from it to the next letter, as a word-weighted sum
+  //           (an integer, so ties compare exactly)
+  scorePlacements(prefix) {
+    const counts = nextCounts(prefix);
+    return Object.keys(counts).map((candidate) => {
+      const distance = this.distancesFrom(candidate);
+      let cost = 0;
+      for (const [letter, count] of Object.entries(counts)) cost += count * (distance[letter] === undefined ? 99 : distance[letter]);
+      return { letter: candidate, likely: counts[candidate], cost };
+    });
+  }
+
+  // Fewest expected presses; a tie goes to the more likely letter, then alphabetical.
+  bestKey(prefix) {
+    return this.scorePlacements(prefix)
+      .sort((a, b) => a.cost - b.cost || b.likely - a.likely || (a.letter < b.letter ? -1 : 1))[0].letter;
+  }
+
+  // Most likely next letter; a tie goes to fewer expected presses, then alphabetical.
+  mostLikelyKey(prefix) {
+    return this.scorePlacements(prefix)
+      .sort((a, b) => b.likely - a.likely || a.cost - b.cost || (a.letter < b.letter ? -1 : 1))[0].letter;
+  }
+
+  // The active letter closest on screen to where the cursor was. Exact ties happen (one
+  // key above and one below, say; 8% of snaps in packed rows); they go to the letter with
+  // fewer expected presses to the next letter, then the more likely one, then alphabetical.
+  nearestActive(fromRect) {
+    const cx = fromRect.x + fromRect.w / 2, cy = fromRect.y + fromRect.h / 2;
+    const candidates = [];
+    for (const letter of this.alphabet) {
+      const key = this.layout.keys[letter];
+      if (!key.visible) continue;
+      candidates.push({ letter, distance: Math.hypot(key.x + key.w / 2 - cx, key.y + key.h / 2 - cy) });
+    }
+    if (!candidates.length) return null;
+    const nearest = Math.min(...candidates.map((c) => c.distance));
+    const tied = candidates.filter((c) => c.distance - nearest < 1e-6).map((c) => c.letter);
+    if (tied.length === 1) return tied[0];
+    return this.scorePlacements(this.locked)
+      .filter((s) => tied.indexOf(s.letter) !== -1)
+      .sort((a, b) => a.cost - b.cost || b.likely - a.likely || (a.letter < b.letter ? -1 : 1))[0].letter;
+  }
+
+  // Where the cursor lands after the alphabet changes under it.
+  placeCursor(previousKey, previousRect) {
+    const visible = (id) => this.layout.keys[id] && this.layout.keys[id].visible;
+    const letters = this.alphabet.split('');
+    if (letters.length === 1) return letters[0];
+    // A just-typed letter that can repeat (the second p of "apple") stays selected.
+    if (previousKey && previousKey !== DEL && this.isActive(previousKey) && visible(previousKey)) return previousKey;
+    if (!letters.length) return visible(previousKey) ? previousKey : DEL;
+    const policy = this.cfg.placement;
+    if (policy === 'frequent') return this.mostLikelyKey(this.locked);
+    if (policy === 'best') return this.bestKey(this.locked);
+    if (policy === 'stay' && visible(previousKey)) return previousKey;
+    return this.nearestActive(previousRect);
+  }
+
+  startKey() {
+    const policy = this.cfg.placement;
+    if (!this.cfg.firstLetter) return 'a';
+    if (policy === 'frequent') return this.mostLikelyKey('');
+    if (policy === 'best') return this.bestKey('');
+    return 'a';
+  }
+
+  newWord(prefix) {
+    this.locked = prefix || '';
+    this.matchPrefix = null;   // a fresh word always starts the list at the top
+    this.presses = 0;
+    this.alphabet = alphabetFor(this.locked);
+    this.layout = this.buildLayout();
+    if (!this.locked) {
+      this.nav = Nav.initialState(this.startKey());
+    } else {
+      // As if the last letter of the prefix had just been typed.
+      const typed = this.locked[this.locked.length - 1];
+      const typedRect = fullLayout().keys[typed];
+      this.nav = Nav.initialState(this.placeCursor(typed, typedRect));
+    }
+    this.syncPreview('new');
+    this.render('init');
+  }
+
+  // The live slot always previews the selected letter, wherever the cursor came from
+  // (a press, a lock-in placement, a new word): the entry box shows it and the
+  // candidate list narrows to it. A dimmed letter or DEL previews nothing. (Today's
+  // screen previews only after a press and keeps a stale preview over dimmed keys.)
+  // cause: 'move', 'lock', 'delete', or 'new'; only v0.8.7 depends on it.
+  syncPreview(cause) {
+    const key = this.nav.key;
+    if (this.cfg.mode === 'v087') return this.syncPreviewV087(cause);
+    this.float = key !== DEL && this.isActive(key) ? key : '';
+    const prefix = this.locked + this.float;
+    if (prefix === this.matchPrefix) return;   // unchanged: keep the list scroll position
+    this.matchPrefix = prefix;
+    this.matches = prefix.length >= Nav.MATCH_MIN_LETTERS ? Nav.matchingWords(WORDS, prefix) : [];
+    this.selected = 0;
+  }
+
+  // v0.8.7 (SeedMnemonicEntryScreen at the 0.8.7 tag). A new word shows its starting
+  // letter, a, with no list. Moving onto an active letter previews it and lists the
+  // words for the locked letters plus the preview, from the first letter on. Moving
+  // onto a dimmed key changes nothing (the last preview stays); hovering DEL blanks the
+  // slot but leaves the list. A lock-in or a delete leaves the slot blank and lists the
+  // words for the locked letters. Every new list starts at its top.
+  syncPreviewV087(cause) {
+    const key = this.nav.key;
+    if (cause === 'move') {
+      if (this.nav.back) return;
+      if (key === DEL) { this.float = ''; return; }
+      if (!this.isActive(key)) return;
+      this.float = key;
+    } else {
+      this.float = cause === 'new' && !this.locked ? key : '';
+    }
+    const prefix = this.locked + this.float;
+    this.matches = cause === 'new' && !this.locked ? [] : prefix ? Nav.matchingWords(WORDS, prefix) : [];
+    this.matchPrefix = prefix;
+    this.selected = 0;
+  }
+
+  lockIn(letter) {
+    const previousRect = Object.assign({}, this.layout.keys[this.nav.key]);
+    this.locked += letter;
+    this.alphabet = alphabetFor(this.locked);
+    this.layout = this.buildLayout();
+    this.nav = Nav.initialState(this.placeCursor(letter, previousRect));
+    this.syncPreview('lock');
+    this.render('layout');
+  }
+
+  deleteLetter() {
+    if (!this.locked) return false;
+    this.locked = this.locked.slice(0, -1);
+    this.alphabet = alphabetFor(this.locked);
+    this.layout = this.buildLayout();
+    this.nav = Nav.initialState(DEL);
+    this.syncPreview('delete');
+    this.render('layout');
+    return true;
+  }
+
+  accept() {
+    const word = this.matches[this.selected];
+    const target = practice.current();
+    this.lastResult = { word, presses: this.presses, target };
+    practice.record(word, this.presses);
+    this.newWord('');
+    renderPractice();
+  }
+
+  input(action) {
+    this.presses++;
+    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+      const result = this.move(this.nav, action);
+      if (!result.moved) { this.render('move'); this.bump(action); return; }
+      this.nav = result.nav;
+      this.syncPreview('move');
+      this.render('move');
+      return;
+    }
+    if (action === 'press') {
+      if (this.nav.back) { this.lastResult = { back: true }; this.render('move'); return; }
+      const key = this.nav.key;
+      if (key === DEL) { if (!this.deleteLetter()) { this.render('move'); this.bump('press'); } return; }
+      if (this.isActive(key)) { this.lockIn(key); return; }
+      this.render('move');
+      this.bump('press');
+      return;
+    }
+    if (action === 'k1' || action === 'k3') {
+      if (this.matches.length) {
+        this.selected = Math.max(0, Math.min(this.matches.length - 1, this.selected + (action === 'k1' ? -1 : 1)));
+        this.flash(action === 'k1' ? this.arrowUp : this.arrowDown);
+      }
+      this.render('move');
+      return;
+    }
+    if (action === 'k2') {
+      if (this.matches.length) this.accept();
+      else this.render('move');
+    }
+  }
+
+  // ---- Rendering ----
+
+  bump(dir) {
+    const offsets = { up: [0, -3], down: [0, 3], left: [-3, 0], right: [3, 0], press: [0, 0] };
+    const [dx, dy] = offsets[dir];
+    const frames = dir === 'press'
+      ? [{ transform: 'scale(1)' }, { transform: 'scale(.9)' }, { transform: 'scale(1)' }]
+      : [{ transform: 'translate(0,0)' }, { transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'translate(0,0)' }];
+    const target = this.nav.back ? this.backEl : this.cursorEl;
+    if (target.animate) target.animate(frames, { duration: 140 });
+  }
+
+  flash(el) {
+    el.classList.add('flash');
+    clearTimeout(el.flashTimer);
+    el.flashTimer = setTimeout(() => el.classList.remove('flash'), 130);
+  }
+
+  render(cause) {
+    const cfg = this.cfg;
+    const layoutAnimates = cause === 'layout' && this.isLayoutMode();
+    const keyMs = cause === 'init' ? 0 : layoutAnimates ? cfg.reflowMs : 120;
+
+    // Keys: position (layout modes move them), active/dimmed, or gone.
+    for (const key of Nav.KEYS) {
+      const el = this.keyEls[key.id], spot = this.layout.keys[key.id];
+      el.style.transitionDuration = keyMs + 'ms';
+      if (!spot.visible) { el.classList.add('gone'); continue; }
+      el.classList.remove('gone');
+      el.style.left = spot.x + 'px'; el.style.top = spot.y + 'px';
+      el.style.width = spot.w + 'px'; el.style.height = spot.h + 'px';
+      const active = this.isActive(key.id);
+      el.classList.toggle('on', active);
+      el.classList.toggle('off', !active);
+    }
+
+    // Cursor: rides along with its key while the layout animates; otherwise slides per
+    // the slide setting (placement jumps, or every press).
+    let cursorMs = 0;
+    if (cause === 'layout') cursorMs = layoutAnimates ? cfg.reflowMs : (cfg.slide !== 'off' ? cfg.slideMs : 0);
+    else if (cause === 'move') cursorMs = cfg.slide === 'always' || (cfg.mode === 'bands' && cfg.slide !== 'off') ? cfg.slideMs : 0;
+    const spot = this.layout.keys[this.nav.key];
+    const cursor = this.cursorEl;
+    const previousSpot = cursor.style.left + cursor.style.top;
+    cursor.style.transitionDuration = cursorMs + 'ms';
+    cursor.style.left = spot.x + 'px'; cursor.style.top = spot.y + 'px';
+    cursor.style.width = spot.w + 'px'; cursor.style.height = spot.h + 'px';
+    const cursorActive = this.isActive(this.nav.key);
+    cursor.classList.toggle('on', cursorActive);
+    cursor.classList.toggle('off', !cursorActive);
+    cursor.classList.toggle('hidden', !!this.nav.back);
+    // While the cursor glides to a different key it travels empty and shows its letter on
+    // arrival; otherwise the new letter would appear over the old key for a moment.
+    const label = this.nav.key === DEL ? ICON_DEL : this.nav.key;
+    const setLabel = () => { if (cursor.dataset.label !== label) { cursor.innerHTML = label; cursor.dataset.label = label; } };
+    const token = (this.cursorToken = (this.cursorToken || 0) + 1);
+    const glides = previousSpot !== cursor.style.left + cursor.style.top
+      && parseFloat(getComputedStyle(cursor).transitionDuration) > 0;   // 0 under reduced motion
+    if (glides) {
+      cursor.innerHTML = ''; cursor.dataset.label = '';
+      cursor.addEventListener('transitionend', () => { if (token === this.cursorToken) setLabel(); }, { once: true });
+    } else {
+      setLabel();
+    }
+    this.backEl.classList.toggle('focused', !!this.nav.back);
+
+    // Bands (bands mode only): a row band and a column band crossing at the cursor.
+    const showBands = cfg.mode === 'bands' && !this.nav.back;
+    for (const band of [this.bandRow, this.bandCol]) { band.classList.toggle('hidden', !showBands); band.style.transitionDuration = cursorMs + 'ms'; }
+    if (showBands) {
+      Object.assign(this.bandRow.style, { left: (AREA.x - 2) + 'px', top: (spot.y - 2) + 'px', width: (AREA.w + 4) + 'px', height: (spot.h + 4) + 'px' });
+      Object.assign(this.bandCol.style, { left: (spot.x - 2) + 'px', top: (AREA.y - 2) + 'px', width: (spot.w + 4) + 'px', height: (AREA.h + 4) + 'px' });
+    }
+
+    // Title, text entry, candidate panel.
+    this.titleEl.textContent = 'Seed Word #' + Math.max(1, Math.min(practice.index + 1, practice.words.length));
+    // Entry box: the locked letters, then a block cursor holding the previewed letter
+    // (empty when nothing is previewed), so the preview never reads as typed. 'same'
+    // reproduces today's LVGL screen: one run of text with a bar caret after it.
+    this.entryEl.innerHTML = '';
+    if (cfg.pending === 'same') {
+      const caret = document.createElement('span'); caret.className = 'caret';
+      this.entryEl.append(document.createTextNode(this.locked + this.float), caret);
+    } else {
+      const block = document.createElement('span');
+      block.className = 'block-cursor ' + cfg.pending;
+      block.textContent = this.float;
+      this.entryEl.append(document.createTextNode(this.locked), block);
+    }
+    const shown = this.matches.length > 0;
+    this.matchesEl.classList.toggle('hidden', !shown);
+    if (shown) {
+      this.hlEl.textContent = this.matches[this.selected];
+      this.dimAbove.forEach((el, i) => { el.textContent = this.matches[this.selected - 1 - i] || ''; });
+      this.dimBelow.forEach((el, i) => { el.textContent = this.matches[this.selected + 1 + i] || ''; });
+    }
+
+    this.renderStatus();
+  }
+
+  renderStatus() {
+    const target = practice.current();
+    this.root.querySelector('.now').textContent = 'Presses this word: ' + this.presses
+      + (target ? '   ·   next word: ' + target : '   ·   seed finished (New seed for another)');
+    const result = this.root.querySelector('.result');
+    const r = this.lastResult;
+    result.className = 'result';
+    if (!r) { result.innerHTML = '&nbsp;'; return; }
+    if (r.back) { result.textContent = 'Back button pressed (the screen would exit).'; return; }
+    const ok = r.target ? r.word === r.target : null;
+    result.textContent = 'Entered "' + r.word + '" in ' + r.presses + ' presses'
+      + (ok === null ? '' : ok ? ' ✓' : ' ✗ (expected ' + r.target + ')');
+    if (ok !== null) result.classList.add(ok ? 'ok' : 'bad');
+  }
+
+  setZoom(zoom) {
+    this.root.style.width = Math.max(240 * zoom + PANEL_CHROME, 300) + 'px';
+    this.wrap.style.width = 240 * zoom + 'px';
+    this.wrap.style.height = 240 * zoom + 'px';
+    this.screen.style.transform = 'scale(' + zoom + ')';
+  }
+}
+
+// --- Page wiring -------------------------------------------------------------------
+
+// Precedence on load: defaults, then this browser's saved settings, then the URL.
+function loadConfig() {
+  const config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && typeof saved === 'object') {
+      Object.assign(config, saved, {
+        hwrap: Object.assign({}, DEFAULT_CONFIG.hwrap, saved.hwrap),
+        vwrap: Object.assign({}, DEFAULT_CONFIG.vwrap, saved.vwrap),
+      });
+    }
+  } catch (e) { /* storage unavailable or corrupt: use defaults */ }
+  return applyUrlConfig(config);
+}
+
+function saveConfig() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(panel.cfg)); } catch (e) { /* ignore */ }
+  writeUrl();
+}
+
+// --- Shareable URL -----------------------------------------------------------------
+// The whole configuration is mirrored into the query string (rewritten in place on
+// every change), so the address bar always holds a link that reproduces it exactly.
+// Unknown or out-of-range values are ignored.
+
+const URL_FIELDS = [
+  // [query key, config key, allowed: list of values | 'bool' | [min, max]]
+  ['mode', 'mode', ['v087', 'today', 'lines', 'collapse', 'packed', 'reflow', 'skipA', 'skipB', 'bands']],
+  ['placement', 'placement', ['stay', 'nearest', 'frequent', 'best']],
+  ['first', 'firstLetter', 'bool'],
+  ['slide', 'slide', ['off', 'jumps', 'always']],
+  ['slideMs', 'slideMs', [60, 500]],
+  ['pending', 'pending', ['orange', 'gray', 'same']],
+  ['grow', 'grow', 'bool'],
+  ['animMs', 'reflowMs', [0, 1200]],
+  ['goal', 'goalMemory', 'bool'],
+  ['closeRows', 'closeRows', 'bool'],
+];
+// Per-mode wraparound query keys: <mode>Wrap (row / reading / stop) and <mode>VWrap (1 / 0).
+const ZOOM_VALUES = ['auto', '1', '1.5', '2', '2.5', '3'];
+const SEED_SIZES = ['12', '24'];
+
+function parseField(raw, allowed) {
+  if (raw === null) return undefined;
+  if (allowed === 'bool') return raw === '1' ? true : raw === '0' ? false : undefined;
+  if (typeof allowed[0] === 'number') {
+    const number = Number(raw);
+    return Number.isFinite(number) && number >= allowed[0] && number <= allowed[1] ? number : undefined;
+  }
+  return allowed.indexOf(raw) !== -1 ? raw : undefined;
+}
+
+function applyUrlConfig(config) {
+  const params = new URLSearchParams(location.search);
+  for (const [queryKey, configKey, allowed] of URL_FIELDS) {
+    const value = parseField(params.get(queryKey), allowed);
+    if (value !== undefined) config[configKey] = value;
+  }
+  for (const mode of HWRAP_MODES) {
+    const value = parseField(params.get(mode + 'Wrap'), ['row', 'reading', 'stop']);
+    if (value !== undefined) config.hwrap[mode] = value;
+  }
+  for (const mode of VWRAP_MODES) {
+    const value = parseField(params.get(mode + 'VWrap'), 'bool');
+    if (value !== undefined) config.vwrap[mode] = value;
+  }
+  const zoom = parseField(params.get('zoom'), ZOOM_VALUES);
+  if (zoom !== undefined) document.getElementById('zoom').value = zoom;
+  const words = parseField(params.get('words'), SEED_SIZES);
+  if (words !== undefined) document.getElementById('seed-size').value = words;
+  const hash = location.hash.slice(1);
+  if (hash.startsWith(SHARE_CODE_VERSION + '.')) applyShareCode(config, hash);
+  return config;
+}
+
+// --- Share codes -----------------------------------------------------------------------
+// The claude.ai artifact viewer passes no query string to the page, only a plain #anchor
+// of letters, digits, and . _ ~ -. A share code packs the whole configuration into one:
+//   c1.<mode>.<placement>.<cursor>.<slide>.<slideMs>.<animMs>.<flags>.<hwrap>.<vwrap>.<zoom>.<words>
+// flags = first/grow/goal/closeRows as 0/1; hwrap = one letter per HWRAP_MODES (r = within
+// the row, n = onto the next row, s = stop); vwrap = 0/1 per VWRAP_MODES; zoom = index
+// into ZOOM_VALUES. A share code wins over query parameters; bad parts are ignored.
+
+const SHARE_CODE_VERSION = 'c1';
+const SHARE_FLAGS = ['firstLetter', 'grow', 'goalMemory', 'closeRows'];
+const HWRAP_LETTERS = { row: 'r', reading: 'n', stop: 's' };
+
+function encodeShareCode() {
+  const cfg = panel.cfg;
+  return [
+    SHARE_CODE_VERSION, cfg.mode, cfg.placement, cfg.pending, cfg.slide, cfg.slideMs, cfg.reflowMs,
+    SHARE_FLAGS.map((key) => (cfg[key] ? '1' : '0')).join(''),
+    HWRAP_MODES.map((mode) => HWRAP_LETTERS[cfg.hwrap[mode]]).join(''),
+    VWRAP_MODES.map((mode) => (cfg.vwrap[mode] ? '1' : '0')).join(''),
+    ZOOM_VALUES.indexOf(document.getElementById('zoom').value),
+    document.getElementById('seed-size').value,
+  ].join('.');
+}
+
+function applyShareCode(config, code) {
+  const [, mode, placement, pending, slide, slideMs, animMs, flags, hwrap, vwrap, zoom, words] = code.split('.');
+  const field = (queryKey) => URL_FIELDS.find((f) => f[0] === queryKey)[2];
+  const set = (configKey, value) => { if (value !== undefined) config[configKey] = value; };
+  set('mode', parseField(mode, field('mode')));
+  set('placement', parseField(placement, field('placement')));
+  set('pending', parseField(pending, field('pending')));
+  set('slide', parseField(slide, field('slide')));
+  set('slideMs', parseField(slideMs, field('slideMs')));
+  set('reflowMs', parseField(animMs, field('animMs')));
+  if (/^[01]{4}$/.test(flags || '')) SHARE_FLAGS.forEach((key, i) => { config[key] = flags[i] === '1'; });
+  if (/^[rns]{4}$/.test(hwrap || '')) {
+    const byLetter = { r: 'row', n: 'reading', s: 'stop' };
+    HWRAP_MODES.forEach((mode, i) => { config.hwrap[mode] = byLetter[hwrap[i]]; });
+  }
+  if (/^[01]{5}$/.test(vwrap || '')) VWRAP_MODES.forEach((mode, i) => { config.vwrap[mode] = vwrap[i] === '1'; });
+  const zoomValue = ZOOM_VALUES[Number(zoom)];
+  if (/^\d$/.test(zoom || '') && zoomValue) document.getElementById('zoom').value = zoomValue;
+  if (SEED_SIZES.indexOf(words) !== -1) document.getElementById('seed-size').value = words;
+}
+
+// The link "Copy link" hands out: inside the artifact viewer, the artifact's own link (baked
+// in by bundle.py --share-url) plus a share code; on a normal page, the address itself.
+function shareLink() {
+  return window.MOCKUP_SHARE_URL ? window.MOCKUP_SHARE_URL + '#' + encodeShareCode() : location.href;
+}
+
+function writeUrl() {
+  const cfg = panel.cfg;
+  const params = new URLSearchParams();
+  for (const [queryKey, configKey, allowed] of URL_FIELDS) {
+    params.set(queryKey, allowed === 'bool' ? (cfg[configKey] ? '1' : '0') : String(cfg[configKey]));
+  }
+  for (const mode of HWRAP_MODES) params.set(mode + 'Wrap', cfg.hwrap[mode]);
+  for (const mode of VWRAP_MODES) params.set(mode + 'VWrap', cfg.vwrap[mode] ? '1' : '0');
+  params.set('zoom', document.getElementById('zoom').value);
+  params.set('words', document.getElementById('seed-size').value);
+  // Some browsers restrict history edits on file:// pages; the page works without it.
+  try { history.replaceState(null, '', location.pathname + '?' + params.toString()); } catch (e) { /* ignore */ }
+  // Inside the artifact viewer the address bar never changes, so the live link is shown here.
+  const field = document.getElementById('share-field');
+  if (!field.hidden) field.value = shareLink();
+}
+
+// Clipboard API needs a secure context, which a plain-HTTP LAN page isn't; fall back
+// to a hidden text field + execCommand('copy') there.
+// If every copy route fails, the link is shown selected in the field so it can be copied by hand.
+function copyLink(button) {
+  const link = shareLink();
+  const shown = document.getElementById('share-field');
+  const done = (ok) => {
+    button.textContent = ok ? 'Link copied' : 'Copy it from the box';
+    if (!ok) { shown.value = link; shown.hidden = false; shown.focus(); shown.select(); }
+    setTimeout(() => { button.textContent = 'Copy link'; }, 1600);
+  };
+  const fallback = () => {
+    const field = document.createElement('textarea');
+    field.value = link;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    field.remove();
+    done(ok);
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(link).then(() => done(true), fallback);
+  else fallback();
+}
+
+function applyZoom() {
+  const choice = document.getElementById('zoom').value;
+  let zoom;
+  if (choice !== 'auto') {
+    zoom = Number(choice);
+  } else {
+    // Largest quarter step that fits beside the practice seed column (or alone, on a
+    // phone) and leaves room for the controls under the screen.
+    const width = document.querySelector('main').clientWidth - 32;
+    const besideSeed = width - SIDE_WIDTH - 16 >= 240 + PANEL_CHROME;
+    const available = besideSeed ? width - SIDE_WIDTH - 16 : width;
+    const byWidth = (available - PANEL_CHROME) / 240;
+    const byHeight = (window.innerHeight - 260) / 240;
+    zoom = Math.max(1, Math.min(3, Math.floor(Math.min(byWidth, byHeight) * 4) / 4));
+  }
+  panel.setZoom(zoom);
+}
+
+const panel = new Panel(document.getElementById('device-panel'), loadConfig());
+window.panel = panel;
+
+const seedSize = document.getElementById('seed-size');
+const newSeed = () => {
+  practice.generate(Number(seedSize.value));
+  panel.lastResult = null;
+  panel.newWord('');
+  renderPractice();
+};
+document.getElementById('new-seed').addEventListener('click', (e) => { newSeed(); e.target.blur(); });
+seedSize.addEventListener('change', (e) => { newSeed(); writeUrl(); e.target.blur(); });
+newSeed();
+
+applyZoom();
+window.addEventListener('resize', applyZoom);
+document.getElementById('zoom').addEventListener('change', (e) => { applyZoom(); writeUrl(); e.target.blur(); });
+// Settings are remembered per browser (so a refresh keeps them); this forgets them.
+document.getElementById('reset-settings').addEventListener('click', (e) => {
+  try { localStorage.removeItem(STORAGE_KEY); } catch (err) { /* ignore */ }
+  for (const key of Object.keys(panel.cfg)) delete panel.cfg[key];
+  Object.assign(panel.cfg, JSON.parse(JSON.stringify(DEFAULT_CONFIG)));
+  document.getElementById('zoom').value = 'auto';
+  panel.syncControls();
+  applyZoom();
+  panel.lastResult = null;
+  panel.newWord('');
+  writeUrl();
+  e.currentTarget.blur();
+});
+
+const copyButton = document.getElementById('copy-link');
+copyButton.hidden = !window.MOCKUP_SHARE_URL && (window.top !== window.self || !/^https?:$/.test(location.protocol));
+copyButton.addEventListener('click', (e) => { copyLink(e.currentTarget); e.currentTarget.blur(); });
+// The artifact build shows its live link on the page (its address bar can't follow).
+const shareField = document.getElementById('share-field');
+shareField.hidden = document.getElementById('share-label').hidden = !window.MOCKUP_SHARE_URL;
+document.getElementById('share-group').classList.toggle('wide', !shareField.hidden);
+shareField.addEventListener('focus', () => shareField.select());
+writeUrl();   // the link is shareable from the first moment
+
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest('input, select, textarea')) return;
+  const action = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    Enter: 'press', ' ': 'press', '1': 'k1', '2': 'k2', '3': 'k3' }[e.key];
+  if (!action) return;
+  e.preventDefault();
+  panel.input(action);
+});
+
+const prefixInput = document.getElementById('prefix');
+const loadPrefix = (value) => {
+  const prefix = value.trim().toLowerCase();
+  if (prefix && !WORDS.some((w) => w.startsWith(prefix) && w.length > prefix.length)) { prefixInput.style.borderColor = 'var(--err)'; return; }
+  prefixInput.style.borderColor = '';
+  prefixInput.value = prefix;
+  panel.lastResult = null;
+  panel.newWord(prefix);
+  prefixInput.blur();
+};
+prefixInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadPrefix(prefixInput.value); });
+document.getElementById('load-prefix').addEventListener('click', (e) => { loadPrefix(prefixInput.value); e.target.blur(); });
+document.getElementById('restart-word').addEventListener('click', (e) => { prefixInput.value = ''; panel.lastResult = null; panel.newWord(''); e.target.blur(); });
+const chips = document.getElementById('chips');
+for (const chip of CHIPS) {
+  const button = document.createElement('button');
+  button.className = 'chip';
+  button.textContent = chip;
+  button.addEventListener('click', (e) => { loadPrefix(chip); e.target.blur(); });
+  chips.appendChild(button);
+}
+</script>
+</body>
+</html>
