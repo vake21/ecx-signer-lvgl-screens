@@ -152,8 +152,15 @@ confusing in the mockup.
 both axes (horizontal within the row, vertical through the back button), the cursor placed
 on the nearest active letter after a lock-in (exact ties, about 8% of placements, go to
 the letter with fewer expected presses), a letter that can repeat staying selected, and
-the entry box always previewing the letter under the cursor in a block cursor. Against
-v0.8.7:
+the entry box always previewing the letter under the cursor in a block cursor.
+
+All of this applies to joystick (hardware) input only. With touch input the keyboard keeps
+its full structure, every key in its usual place and inactive ones dimmed: packing exists
+to save joystick presses, and a tap reaches any key in one. In
+`seed_mnemonic_entry_screen.cpp`, the `hardware` flag that already picks the candidate
+panel (`input.mode`, else `input_profile_get_mode()`) is the gate for the packed layout.
+
+Against v0.8.7 (joystick):
 
 | | Waits until the word is first in the list | Scrolls once the word is visible |
 |---|---|---|

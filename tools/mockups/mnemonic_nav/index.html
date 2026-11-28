@@ -291,6 +291,7 @@ const PLACEMENT_INFO = {
   best: 'After a lock-in the cursor moves to the letter with the fewest expected presses to the next letter.',
 };
 const STILL_VALID_NOTE = ' A typed letter that can repeat (the second p in "apple") always stays selected.';
+const TOUCH_NOTE = ' Joystick input only: on a touch screen the keyboard keeps its full layout.';
 
 const DEFAULT_CONFIG = {
   mode: 'packed', placement: 'nearest', firstLetter: false, slide: 'jumps', slideMs: 160, pending: 'gray',
@@ -643,7 +644,8 @@ class Panel {
     }
     for (const el of root.querySelectorAll('[data-show]')) el.textContent = cfg[el.dataset.show] + ' ms';
     for (const el of root.querySelectorAll('[data-only]')) el.style.display = el.dataset.only.split(' ').indexOf(cfg.mode) !== -1 ? 'flex' : 'none';
-    root.querySelector('.desc').textContent = MODE_INFO[cfg.mode] + ' ' + PLACEMENT_INFO[cfg.placement] + STILL_VALID_NOTE;
+    root.querySelector('.desc').textContent = MODE_INFO[cfg.mode] + ' ' + PLACEMENT_INFO[cfg.placement] + STILL_VALID_NOTE
+      + (LAYOUT_MODES.has(cfg.mode) ? TOUCH_NOTE : '');
   }
 
   // ---- Model ----

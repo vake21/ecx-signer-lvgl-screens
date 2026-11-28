@@ -14,7 +14,9 @@ v0.8.7 keyboard), cursor placement after a lock-in, wraparound options, a text-c
 style option, and a practice seed (a deliberately invalid mnemonic to type). The default
 is pack each row with nearest-letter placement, both wraps on, and the gray block cursor.
 Every setting is mirrored into the URL (query string on a normal page, a `#c1....` share
-code inside the claude.ai artifact viewer, which passes no query string).
+code inside the claude.ai artifact viewer, which passes no query string). The page models
+joystick (hardware) input only: with touch input, the keyboard keeps its full structure in
+every mode.
 
 `mnemonic-nav-mockup.html` is the same page as one self-contained file (scripts and fonts
 inlined), committed so it can be downloaded and opened with no server or hosted copy.
