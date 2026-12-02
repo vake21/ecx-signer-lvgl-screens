@@ -449,3 +449,18 @@ const DisplayProfile& display_profile_at(int index) {
     }
     return *profile_table[index].profile;
 }
+
+const lv_image_dsc_t* ecx_coin_icon_for_active_profile() {
+    const int px_mult = active_profile().px_multiplier;
+#ifdef SUPPORT_DISPLAY_HEIGHT_480
+    if (px_mult == PX_MULTIPLIER_200) return &ecx_coin_icon_img_200x;  // 72px (36 x 2)
+#endif
+#ifdef SUPPORT_DISPLAY_HEIGHT_320
+    if (px_mult == PX_MULTIPLIER_133) return &ecx_coin_icon_img_133x;  // 48px (36 x 1.333)
+#endif
+#ifdef SUPPORT_DISPLAY_HEIGHT_240
+    if (px_mult == PX_MULTIPLIER_100) return &ecx_coin_icon_img;       // 36px (the icon font's size)
+#endif
+    fprintf(stderr, "FATAL: no ECX coin icon for PX_MULTIPLIER=%d\n", px_mult);
+    abort();
+}

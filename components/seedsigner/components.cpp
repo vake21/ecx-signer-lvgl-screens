@@ -1481,9 +1481,12 @@ lv_obj_t* btc_amount(lv_obj_t* parent, const btc_amount_opts_t* opts) {
         return lbl;
     };
 
-    // Circular Bitcoin icon, network-colored.
-    add_label(&ICON_LARGE_BUTTON_FONT__SEEDSIGNER, icon_color,
-              SeedSignerIconConstants::BITCOIN_ALT);
+    // ECX Signer: the eCash coin, network-coloured (an A8 image drawn in its
+    // recolor colour), in place of the Bitcoin icon glyph. Same 36 px base size.
+    lv_obj_t* coin = lv_image_create(row);
+    lv_image_set_src(coin, ecx_coin_icon_for_active_profile());
+    lv_obj_set_style_image_recolor(coin, lv_color_hex(icon_color), LV_PART_MAIN);
+    lv_obj_set_style_image_recolor_opa(coin, LV_OPA_COVER, LV_PART_MAIN);
 
     // Primary digits.
     add_label(digit_font, (uint32_t)BODY_FONT_COLOR, opts->primary);

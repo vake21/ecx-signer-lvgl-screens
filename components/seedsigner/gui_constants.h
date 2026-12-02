@@ -109,7 +109,9 @@ LV_FONT_DECLARE(inconsolata_semibold_22_4bpp_200x);
 // ---------------------------------------------------------------------------
 // Baked RGB565 logo assets, one per display-height profile, scaled by the same
 // PX_MULTIPLIER as the fonts (base 100, "_133x" = 133, "_200x" = 200 — the suffix
-// is the px_multiplier). The SeedSigner wordmark is
+// is the px_multiplier). ECX Signer keeps the upstream asset names: the
+// "seedsigner_logo" assets hold the ECX Signer wordmark and "btc_logo" the eCash
+// coin logo (both regenerated with scripts/png_to_lvgl.py). The wordmark is
 // shared by the screensaver and the opening splash; the HRF partner logo is used
 // only by the splash's partner band. Pick the right variant at runtime via
 // seedsigner_logo_for_active_profile() / hrf_logo_for_active_profile() so a
@@ -119,16 +121,19 @@ LV_FONT_DECLARE(inconsolata_semibold_22_4bpp_200x);
 LV_IMAGE_DECLARE(seedsigner_logo_img);
 LV_IMAGE_DECLARE(hrf_logo_img);
 LV_IMAGE_DECLARE(btc_logo_img);
+LV_IMAGE_DECLARE(ecx_coin_icon_img);
 #endif
 #ifdef SUPPORT_DISPLAY_HEIGHT_320
 LV_IMAGE_DECLARE(seedsigner_logo_img_133x);
 LV_IMAGE_DECLARE(hrf_logo_img_133x);
 LV_IMAGE_DECLARE(btc_logo_img_133x);
+LV_IMAGE_DECLARE(ecx_coin_icon_img_133x);
 #endif
 #ifdef SUPPORT_DISPLAY_HEIGHT_480
 LV_IMAGE_DECLARE(seedsigner_logo_img_200x);
 LV_IMAGE_DECLARE(hrf_logo_img_200x);
 LV_IMAGE_DECLARE(btc_logo_img_200x);
+LV_IMAGE_DECLARE(ecx_coin_icon_img_200x);
 #endif
 
 // ---------------------------------------------------------------------------
@@ -215,8 +220,12 @@ const DisplayProfile& display_profile_at(int index);
 // screensaver (logo) and the opening splash (logo + HRF partner band).
 const lv_image_dsc_t* seedsigner_logo_for_active_profile();
 const lv_image_dsc_t* hrf_logo_for_active_profile();
-// Bitcoin logo (orange disc + white tilted B) — the loading-screen spinner center.
+// Coin logo — the loading-screen spinner center. ECX Signer: the full-colour
+// eCash logo (the asset keeps its upstream btc_logo_* name).
 const lv_image_dsc_t* btc_logo_for_active_profile();
+// ECX Signer: the eCash coin as an alpha-only (A8) icon, tinted at runtime with
+// the network colour — drawn beside amounts in place of the Bitcoin icon glyph.
+const lv_image_dsc_t* ecx_coin_icon_for_active_profile();
 
 // Mutable access to the active profile, for the font-registration seam
 // (font_registry.cpp) which repoints text-font pointers to install per-locale
@@ -284,8 +293,11 @@ const int DIRE_WARNING_COLOR = 0xff5700;
 const int ERROR_COLOR = 0xff1b0a;
 const int SUCCESS_COLOR = 0x30d158;
 const int INFO_COLOR = 0x409cff;   // Python GUIConstants.INFO_COLOR "#409CFF" (e.g. SeedFinalize fingerprint)
-const int BITCOIN_ORANGE = 0xff9416;
-const int ACCENT_COLOR = 0xff9f0a;
+// ECX Signer: the accent is eCash gold (#E8A84A, the fill of the official
+// eCash logo) in place of SeedSigner's Bitcoin orange. BITCOIN_ORANGE keeps its
+// name for the spinner arc that upstream code refers to.
+const int BITCOIN_ORANGE = 0xe8a84a;
+const int ACCENT_COLOR = 0xe8a84a;
 const int TESTNET_COLOR = 0x00f100;
 const int REGTEST_COLOR = 0x00caf1;
 

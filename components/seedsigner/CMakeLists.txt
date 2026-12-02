@@ -96,8 +96,11 @@ list(APPEND srcs
     "images/hrf_logo_img_133x.c"
     "images/hrf_logo_img_200x.c"
     "images/btc_logo_img.c"
+    "images/ecx_coin_icon_img.c"
     "images/btc_logo_img_133x.c"
+    "images/ecx_coin_icon_img_133x.c"
     "images/btc_logo_img_200x.c"
+    "images/ecx_coin_icon_img_200x.c"
 )
 
 # Per-screen entry-point TUs (screens/*_screen.cpp), globbed from the one shared
