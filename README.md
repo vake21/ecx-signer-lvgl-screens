@@ -1,6 +1,26 @@
-# SeedSigner LVGL Screens
+# ECX Signer — LVGL screens
 
-Platform-agnostic LVGL screen implementations for [SeedSigner](https://github.com/SeedSigner/seedsigner), the air-gapped Bitcoin signing device. This repo contains the shared rendering layer that runs on both the Raspberry Pi Zero (via CPython extension) and ESP32-S3 microcontrollers (via MicroPython firmware).
+The screens of [ECX Signer](https://github.com/vake21/ecx-signer-builder), an air-gapped signing
+device for **eCash (ECX)**: every screen the device shows, drawn in C/C++ with
+[LVGL](https://lvgl.io). The app ([vake21/ecx-signer-app](https://github.com/vake21/ecx-signer-app))
+decides what to show; this repository draws it.
+
+This is a fork of Keith Mukai's
+[seedsigner-lvgl-screens](https://github.com/kdmukAI-bot/seedsigner-lvgl-screens), the shared
+LVGL rendering layer for [SeedSigner](https://github.com/SeedSigner/seedsigner). ECX Signer's
+changes are visual only:
+
+- the ECX Signer wordmark on the splash screen and screensaver;
+- the eCash logo at the centre of the loading spinner;
+- the eCash coin, tinted with the network colour, beside every amount (in place of the Bitcoin
+  symbol; new tintable A8 images and `scripts/png_to_lvgl.py --alpha`);
+- eCash gold (`#E8A84A`) as the accent colour.
+
+Upstream has no published licence, and the eCash logo is GPL-2.0: see **[NOTICE.md](NOTICE.md)**.
+ECX Signer is independent and not affiliated with or endorsed by SeedSigner, Keith Mukai, or
+eCash.com.
+
+The rest of this document is upstream's, describing the screens' role in SeedSigner.
 
 ## Role in the SeedSigner Ecosystem
 
