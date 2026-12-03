@@ -17,7 +17,9 @@ Bundled third-party work keeps its own licence:
   artwork drawn for ECX Signer (a milled gold coin holding a key whose bow is a lowercase "e"),
   not derived from the eCash or SeedSigner logos. The `btc_logo_img*`, `ecx_coin_icon_img*` and
   `seedsigner_logo_img*` image arrays and their PNG sources are renderings of it (the wordmark
-  adds the text "ECX Signer" in Open Sans), regenerated with `scripts/png_to_lvgl.py`. ECX Signer
-  is not affiliated with or endorsed by eCash.com or SeedSigner.
+  adds the text "ECX Signer" in Open Sans), regenerated with `scripts/png_to_lvgl.py`.
+  **© 2026 the ECX Signer project (github.com/vake21). All rights reserved.** The logo is not
+  licensed for reuse; it identifies ECX Signer. ECX Signer is not affiliated with or endorsed by
+  eCash.com or SeedSigner.
 
 The full set of firmware notices is in ecx-signer-builder's `THIRD-PARTY-NOTICES.md`.
