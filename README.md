@@ -10,13 +10,14 @@ This is a fork of Keith Mukai's
 LVGL rendering layer for [SeedSigner](https://github.com/SeedSigner/seedsigner). ECX Signer's
 changes are visual only:
 
-- the ECX Signer wordmark on the splash screen and screensaver;
-- the eCash logo at the centre of the loading spinner;
-- the eCash coin, tinted with the network colour, beside every amount (in place of the Bitcoin
-  symbol; new tintable A8 images and `scripts/png_to_lvgl.py --alpha`);
+- the ECX Signer logo (a milled gold coin holding a key with an "e" for a bow) and wordmark on
+  the splash screen and screensaver, and at the centre of the loading spinner;
+- the logo, tinted with the network colour, beside every amount (in place of the Bitcoin symbol;
+  new tintable A8 images and `scripts/png_to_lvgl.py --alpha`);
 - eCash gold (`#E8A84A`) as the accent colour.
 
-Upstream has no published licence, and the eCash logo is GPL-2.0: see **[NOTICE.md](NOTICE.md)**.
+The logo is original artwork; its source is `components/seedsigner/images/src/ecx-signer-logo.svg`.
+Upstream has no published licence: see **[NOTICE.md](NOTICE.md)**.
 ECX Signer is independent and not affiliated with or endorsed by SeedSigner, Keith Mukai, or
 eCash.com.
 
