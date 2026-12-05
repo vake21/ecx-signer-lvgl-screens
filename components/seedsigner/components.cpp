@@ -594,8 +594,8 @@ void button_set_label_marquee(lv_obj_t* lv_button, bool marquee) {
         return;
     }
     lv_obj_t* label = find_button_text_label(lv_button);
-    if (!label) {
-        return;
+    if (!label || lv_label_get_long_mode(label) == LV_LABEL_LONG_WRAP) {
+        return;  // a wrapped label (fit_large_button_label) is already fully shown
     }
 
     // Only act on an ACTUAL change: update_visual_focus re-asserts every button on
@@ -957,6 +957,11 @@ static void apply_button_label_layout(lv_obj_t* btn, bool is_text_centered = tru
     // on-screen presentation forms / conjuncts, so the run's true advance (known
     // only in the draw pass) is the right measure for them.
     lv_text_align_t align = LV_TEXT_ALIGN_CENTER;
+    // A label wrapped onto several lines (fit_large_button_label) fits by wrapping, so stays centered
+    if (lv_label_get_long_mode(label) == LV_LABEL_LONG_WRAP) {
+        lv_obj_set_style_text_align(label, align, LV_PART_MAIN);
+        return;
+    }
     if (!seedsigner_locale_uses_glyph_runs()) {
         // Measure the label's STORED text — with LV_USE_ARABIC_PERSIAN_CHARS,
         // lv_label_set_text rewrites Arabic/Persian into (narrower) presentation
@@ -1314,6 +1319,39 @@ lv_obj_t* large_icon_button(lv_obj_t* lv_parent, const char* icon, const char* t
     return lv_button;
 }
 
+// ECX Signer: a label too wide for its tile (e.g. "Sign from microSD" in the three-column Home
+// grid) wraps onto two centered lines; if two lines would not fit under the icon, it drops to the
+// smaller button font. Labels that already fit are left exactly as they were.
+static void fit_large_button_label(lv_obj_t* button, int32_t button_width, int32_t button_height) {
+    lv_obj_t* text_label = lv_obj_get_child(button, 1);  // index 0 is the icon
+    if (!text_label) return;
+    const char* text = lv_label_get_text(text_label);
+    const int32_t content_width = button_width - 2 * COMPONENT_PADDING;
+    lv_point_t size;
+    lv_text_get_size(&size, text, &LARGE_BUTTON_FONT, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (size.x <= content_width) return;
+
+    lv_obj_t* icon_label = lv_obj_get_child(button, 0);
+    const int32_t icon_height = icon_label ? (int32_t)lv_font_get_line_height(&ICON_LARGE_BUTTON_FONT__SEEDSIGNER) : 0;
+    // The icon glyph's line box includes its own spacing, so the tile height less the icon is
+    // the room the label has (the lines are drawn 1/8 closer together than the font's spacing)
+    const int32_t room = button_height - icon_height;
+    const lv_font_t* font = &LARGE_BUTTON_FONT;
+    if (2 * (int32_t)lv_font_get_line_height(font) * 7 / 8 > room) {
+        font = &BUTTON_FONT;
+    }
+    // Too small a tile even for that (the 240px-tall boards): keep the usual clipped label, which
+    // scrolls when focused
+    lv_point_t wrapped;
+    lv_text_get_size(&wrapped, text, font, 0, 0, content_width, LV_TEXT_FLAG_NONE);
+    if (wrapped.y * 7 / 8 > room) return;
+    lv_obj_set_style_text_font(text_label, font, LV_PART_MAIN);
+    lv_label_set_long_mode(text_label, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(text_label, content_width);
+    lv_obj_set_style_text_align(text_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_set_style_text_line_space(text_label, -(int32_t)lv_font_get_line_height(font) / 8, LV_PART_MAIN);
+}
+
 void large_button_grid(lv_obj_t* body, lv_obj_t* screen_root,
                        const char** icons, const char** labels,
                        size_t count, lv_obj_t** out_buttons) {
@@ -1330,8 +1368,11 @@ void large_button_grid(lv_obj_t* body, lv_obj_t* screen_root,
     // only the single inter-column COMPONENT_PADDING is subtracted. Both counts use the SAME
     // half-body height: a 2-button screen's tiles are half-height and vertically centered, NOT
     // full-height (Python computes button_height as the 2-row height regardless of count).
+    // ECX Signer: five or six tiles (the Home screen with Sign from microSD) use three columns,
+    // matching grid_columns_for_count() in navigation.cpp so keypad movement follows the layout.
+    const int32_t cols = count > 4 ? 3 : 2;
     int32_t button_height = (screen_height - TOP_NAV_HEIGHT - 2 * COMPONENT_PADDING - EDGE_PADDING) / 2;
-    int32_t button_width  = (available_width - COMPONENT_PADDING) / 2;
+    int32_t button_width  = (available_width - (cols - 1) * COMPONENT_PADDING) / cols;
 
     // Width-cap pass (documented deviation from Python) — cap the WIDTH to the 320x240 (widest
     // 4:3) button proportions so wider-than-4:3 displays don't stretch the grid; keep the full
@@ -1353,14 +1394,14 @@ void large_button_grid(lv_obj_t* body, lv_obj_t* screen_root,
     // is the rows plus their inter-row gutters. One formula reproduces both Python's 2-button
     // single-row centering and the 4-button 2-row centering. Computed relative to the body origin
     // (which sits at the top_nav bottom).
-    int32_t rows          = (int32_t)((count + 1) / 2);
+    int32_t rows          = (int32_t)((count + cols - 1) / cols);
     int32_t below_top_nav = screen_height - TOP_NAV_HEIGHT;
     int32_t grid_height   = rows * button_height + (rows - 1) * COMPONENT_PADDING;
     int32_t y_offset      = (below_top_nav - COMPONENT_PADDING - grid_height) / 2;
 
     // Horizontal-centering pass — center the (possibly width-capped) grid within the body so wide
     // displays pillar-box symmetrically; x_offset is 0 when the grid already fills the width.
-    int32_t grid_width = 2 * button_width + COMPONENT_PADDING;
+    int32_t grid_width = cols * button_width + (cols - 1) * COMPONENT_PADDING;
     int32_t x_offset   = (available_width - grid_width) / 2;
     if (x_offset < 0) x_offset = 0;
 
@@ -1370,11 +1411,15 @@ void large_button_grid(lv_obj_t* body, lv_obj_t* screen_root,
         const char* icon = icons ? icons[i] : nullptr;
         lv_obj_t* button = large_icon_button(body, icon, labels[i], /*align_to=*/nullptr);
         lv_obj_set_size(button, button_width, button_height);
+        fit_large_button_label(button, button_width, button_height);
 
-        int32_t col = (int32_t)(i % 2);
-        int32_t row = (int32_t)(i / 2);
+        int32_t col = (int32_t)(i % cols);
+        int32_t row = (int32_t)(i / cols);
+        // A short last row (e.g. 2 of 3) is centered under the full rows
+        int32_t in_row  = (row == rows - 1) ? (int32_t)(count - (size_t)row * cols) : cols;
+        int32_t row_pad = (cols - in_row) * (button_width + COMPONENT_PADDING) / 2;
         lv_obj_set_pos(button,
-                       x_offset + col * (button_width + COMPONENT_PADDING),
+                       x_offset + row_pad + col * (button_width + COMPONENT_PADDING),
                        y_offset + row * (button_height + COMPONENT_PADDING));
         out_buttons[i] = button;
     }

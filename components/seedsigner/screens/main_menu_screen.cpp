@@ -107,9 +107,12 @@ void main_menu_screen(void *ctx_json) {
     // its sole caller; that single-caller consolidation is slated for a rollout
     // decision (spec §12), not resolved here.
     std::vector<std::string> labels;
-    if (!read_button_list_labels(cfg, labels) || labels.size() != 4) {
-        throw std::runtime_error("main_menu_screen: button_list is required and must supply exactly four labels");
+    // Four labels (Scan/Seeds/Tools/Settings), or five with ECX Signer's Sign from microSD
+    // second (Scan/Sign from microSD/Seeds/Tools/Settings).
+    if (!read_button_list_labels(cfg, labels) || (labels.size() != 4 && labels.size() != 5)) {
+        throw std::runtime_error("main_menu_screen: button_list is required and must supply four or five labels");
     }
+    const size_t count = labels.size();
 
     // Drop button_list before building the scaffold: this screen lays out its own
     // 2x2 large-icon grid, so the scaffold must stay in its no-button_list mode.
@@ -132,12 +135,20 @@ void main_menu_screen(void *ctx_json) {
 
     // The four fixed home-menu glyphs, parallel to `labels` (Scan/Seeds/Tools/
     // Settings). Icons never localize, so they are a static table, not cfg-driven.
-    static const char *main_menu_icons[] = {
+    static const char *main_menu_icons_4[] = {
         SeedSignerIconConstants::SCAN,
         SeedSignerIconConstants::SEEDS,
         SeedSignerIconConstants::TOOLS,
         SeedSignerIconConstants::SETTINGS,
     };
+    static const char *main_menu_icons_5[] = {
+        SeedSignerIconConstants::SCAN,
+        SeedSignerIconConstants::MICROSD,
+        SeedSignerIconConstants::SEEDS,
+        SeedSignerIconConstants::TOOLS,
+        SeedSignerIconConstants::SETTINGS,
+    };
+    const char **main_menu_icons = count == 5 ? main_menu_icons_5 : main_menu_icons_4;
 
     // --- Body ---
 
@@ -146,11 +157,12 @@ void main_menu_screen(void *ctx_json) {
     // now lives there, shared with power_options_screen). The scaffold supplied only the
     // top-nav chrome + an empty body; the helper fills it with the four absolutely-positioned
     // tiles. `labels` is a std::vector<std::string>, so pass a parallel array of c_str()s.
-    const char *label_ptrs[4] = {
-        labels[0].c_str(), labels[1].c_str(), labels[2].c_str(), labels[3].c_str(),
-    };
-    lv_obj_t *buttons[4] = {NULL, NULL, NULL, NULL};
-    large_button_grid(screen.body, screen.screen, main_menu_icons, label_ptrs, 4, buttons);
+    const char *label_ptrs[5] = {NULL, NULL, NULL, NULL, NULL};
+    for (size_t i = 0; i < count; ++i) {
+        label_ptrs[i] = labels[i].c_str();
+    }
+    lv_obj_t *buttons[5] = {NULL, NULL, NULL, NULL, NULL};
+    large_button_grid(screen.body, screen.screen, main_menu_icons, label_ptrs, count, buttons);
 
     // --- Navigation + load ---
 
@@ -163,7 +175,7 @@ void main_menu_screen(void *ctx_json) {
         cfg,
         screen,
         buttons,
-        4,
+        count,
         NAV_BODY_GRID,
         /*default_initial_index=*/0
     );

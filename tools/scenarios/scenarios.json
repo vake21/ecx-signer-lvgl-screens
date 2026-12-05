@@ -3,7 +3,15 @@
     "context": {
       "top_nav": {"title": "Home", "show_back_button": false, "show_power_button": true},
       "button_list": ["Scan", "Seeds", "Tools", "Settings"]
-    }
+    },
+    "variations": [
+      {
+        "name": "ecx_microsd",
+        "context": {
+          "button_list": ["Scan", "Sign from microSD", "Seeds", "Tools", "Settings"]
+        }
+      }
+    ]
   },
   "button_list_screen": {
     "context": {
