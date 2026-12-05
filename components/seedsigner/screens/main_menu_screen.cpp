@@ -107,10 +107,11 @@ void main_menu_screen(void *ctx_json) {
     // its sole caller; that single-caller consolidation is slated for a rollout
     // decision (spec §12), not resolved here.
     std::vector<std::string> labels;
-    // Four labels (Scan/Seeds/Tools/Settings), or five with ECX Signer's Sign from microSD
-    // second (Scan/Sign from microSD/Seeds/Tools/Settings).
-    if (!read_button_list_labels(cfg, labels) || (labels.size() != 4 && labels.size() != 5)) {
-        throw std::runtime_error("main_menu_screen: button_list is required and must supply four or five labels");
+    // Four labels (Scan/Seeds/Tools/Settings); five with ECX Signer's microSD second
+    // (Scan/microSD/Seeds/Tools/Settings); or six with New Seeds fourth
+    // (Scan/microSD/Load Seed/New Seeds/Tools/Settings).
+    if (!read_button_list_labels(cfg, labels) || labels.size() < 4 || labels.size() > 6) {
+        throw std::runtime_error("main_menu_screen: button_list is required and must supply four to six labels");
     }
     const size_t count = labels.size();
 
@@ -148,7 +149,15 @@ void main_menu_screen(void *ctx_json) {
         SeedSignerIconConstants::TOOLS,
         SeedSignerIconConstants::SETTINGS,
     };
-    const char **main_menu_icons = count == 5 ? main_menu_icons_5 : main_menu_icons_4;
+    static const char *main_menu_icons_6[] = {
+        SeedSignerIconConstants::SCAN,
+        SeedSignerIconConstants::MICROSD,
+        SeedSignerIconConstants::SEEDS,
+        SeedSignerIconConstants::PLUS,
+        SeedSignerIconConstants::TOOLS,
+        SeedSignerIconConstants::SETTINGS,
+    };
+    const char **main_menu_icons = count == 6 ? main_menu_icons_6 : count == 5 ? main_menu_icons_5 : main_menu_icons_4;
 
     // --- Body ---
 
@@ -157,11 +166,11 @@ void main_menu_screen(void *ctx_json) {
     // now lives there, shared with power_options_screen). The scaffold supplied only the
     // top-nav chrome + an empty body; the helper fills it with the four absolutely-positioned
     // tiles. `labels` is a std::vector<std::string>, so pass a parallel array of c_str()s.
-    const char *label_ptrs[5] = {NULL, NULL, NULL, NULL, NULL};
+    const char *label_ptrs[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
     for (size_t i = 0; i < count; ++i) {
         label_ptrs[i] = labels[i].c_str();
     }
-    lv_obj_t *buttons[5] = {NULL, NULL, NULL, NULL, NULL};
+    lv_obj_t *buttons[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
     large_button_grid(screen.body, screen.screen, main_menu_icons, label_ptrs, count, buttons);
 
     // --- Navigation + load ---
