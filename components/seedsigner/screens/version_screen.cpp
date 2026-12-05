@@ -201,16 +201,19 @@ void version_screen(void *ctx_json) {
     lv_obj_set_style_text_color(name_label, lv_color_hex(ACCENT_COLOR), LV_PART_MAIN);
     lv_obj_set_style_text_align(name_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
 
+    // ECX Signer logo above the version name
+    lv_obj_t *version_logo = make_ecx_logo(screen.body, TOP_NAV_HEIGHT * 2 / 3);
     if (has_rows) {
-        // Top-anchored 2*COMPONENT_PADDING below the top nav (Python:
-        // top_nav.height + 2*COMPONENT_PADDING; the body already starts at the nav
-        // bottom, so the offset is body-relative).
-        lv_obj_align(name_label, LV_ALIGN_TOP_MID, 0, 2 * COMPONENT_PADDING);
+        // Logo at the top of the body, the name just under it, then the rows
+        lv_obj_align(version_logo, LV_ALIGN_TOP_MID, 0, 0);
+        lv_obj_update_layout(screen.body);
+        lv_obj_align_to(name_label, version_logo, LV_ALIGN_OUT_BOTTOM_MID, 0, COMPONENT_PADDING);
     } else {
-        // No fork/commit (release image): vertically center on the SCREEN, like
-        // Python (canvas_height/2). The body's center sits TOP_NAV_HEIGHT/2 below the
-        // screen center, so shift up by that to land on the true screen center.
-        lv_obj_align(name_label, LV_ALIGN_CENTER, 0, -TOP_NAV_HEIGHT / 2);
+        // No fork/commit (release image): the name sits a little above the screen
+        // center with the logo above it
+        lv_obj_align(name_label, LV_ALIGN_CENTER, 0, -TOP_NAV_HEIGHT / 4);
+        lv_obj_update_layout(screen.body);
+        lv_obj_align_to(version_logo, name_label, LV_ALIGN_OUT_TOP_MID, 0, -2 * COMPONENT_PADDING);
     }
 
     // --- Optional fork / commit rows ---

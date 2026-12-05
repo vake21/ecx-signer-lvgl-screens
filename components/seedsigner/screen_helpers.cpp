@@ -691,3 +691,17 @@ extern "C" void seedsigner_lvgl_set_static_render(bool enabled) {
 extern "C" bool seedsigner_lvgl_is_static_render(void) {
     return s_static_render;
 }
+
+
+lv_obj_t *make_ecx_logo(lv_obj_t *parent, int32_t height) {
+    const lv_image_dsc_t *logo = seedsigner_logo_for_active_profile();
+    const int32_t full_w = (int32_t)logo->header.w;
+    const int32_t full_h = (int32_t)logo->header.h;
+    if (height <= 0 || height > full_h) height = full_h;
+    lv_obj_t *img = lv_image_create(parent);
+    lv_image_set_src(img, logo);
+    lv_image_set_inner_align(img, LV_IMAGE_ALIGN_CONTAIN);
+    lv_obj_set_size(img, full_w * height / full_h, height);
+    lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
+    return img;
+}

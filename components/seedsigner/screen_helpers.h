@@ -61,6 +61,10 @@ uint32_t parse_hex_color(const std::string &s);
 // Standard body-text label (wrapped, themed) parented under `parent`.
 lv_obj_t *make_body_text_label(lv_obj_t *parent, const char *text, int32_t width);
 
+// The ECX Signer logo (coin key + "ECX Signer" wordmark), shrunk to `height` px
+// with its aspect ratio kept. The caller positions the returned image.
+lv_obj_t *make_ecx_logo(lv_obj_t *parent, int32_t height);
+
 // Status-type table lookup + JSON parse + apply-defaults onto a screen cfg.
 status_type_defaults_t defaults_for_status_type(status_type_t st);
 status_type_t parse_status_type(const nlohmann::json &cfg);

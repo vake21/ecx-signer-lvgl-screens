@@ -123,6 +123,13 @@ void main_menu_screen(void *ctx_json) {
     // title font) and an empty body; this screen fills that body with its own grid.
     screen_scaffold_t screen = create_top_nav_screen_scaffold(cfg, /*scrollable=*/false, &MAIN_MENU_TITLE_FONT);
 
+    // ECX Signer: the logo stands in for the "Home" title.
+    if (screen.title_label) {
+        lv_obj_add_flag(screen.title_label, LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_t *home_logo = make_ecx_logo(screen.top_nav, TOP_NAV_HEIGHT * 3 / 4);
+    lv_obj_align(home_logo, LV_ALIGN_CENTER, 0, 0);
+
     // The four fixed home-menu glyphs, parallel to `labels` (Scan/Seeds/Tools/
     // Settings). Icons never localize, so they are a static table, not cfg-driven.
     static const char *main_menu_icons[] = {

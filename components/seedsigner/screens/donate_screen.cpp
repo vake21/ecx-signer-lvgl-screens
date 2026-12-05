@@ -102,9 +102,14 @@ void donate_screen(void *ctx_json) {
 
     // 1. Body paragraph — centered, wrapped, top-anchored 3*COMPONENT_PADDING below
     //    the top nav (Python screen_y = top_nav.height + 3*COMPONENT_PADDING).
+    // ECX Signer logo at the top of the page, the paragraph beneath it
+    lv_obj_t *about_logo = make_ecx_logo(screen.body, TOP_NAV_HEIGHT * 3 / 4);
+    lv_obj_align(about_logo, LV_ALIGN_TOP_MID, 0, COMPONENT_PADDING);
+    lv_obj_update_layout(screen.body);
+
     lv_obj_t *paragraph_label = make_body_text_label(screen.body, body_text.c_str(), body_width);
     apply_body_tight_line_spacing(paragraph_label);
-    lv_obj_align(paragraph_label, LV_ALIGN_TOP_MID, 0, 3 * COMPONENT_PADDING);
+    lv_obj_align_to(paragraph_label, about_logo, LV_ALIGN_OUT_BOTTOM_MID, 0, 2 * COMPONENT_PADDING);
 
     // 2. Accent URL line — 28 px OpenSans in ACCENT_COLOR, centered, one
     //    COMPONENT_PADDING below the paragraph. lv_obj_align_to reads the target's
