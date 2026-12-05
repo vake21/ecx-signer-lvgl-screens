@@ -8,7 +8,7 @@
       {
         "name": "ecx_microsd",
         "context": {
-          "button_list": ["Scan", "Sign from microSD", "Seeds", "Tools", "Settings"]
+          "button_list": ["Scan", "microSD", "Seeds", "Tools", "Settings"]
         }
       }
     ]
