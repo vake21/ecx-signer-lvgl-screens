@@ -36,6 +36,10 @@
 //   network                    (string, optional)     device network code ("M"/"T"/"R"),
 //            consulted only when the address format alone cannot pick the accent
 //            color; resolve_address_network also honors btc_amount.network as an echo.
+//   drivechain                 (object, optional)     ECX Signer: {slot, name} of the sidechain
+//            a deposit goes to. Draws its logo above the amount, or its name's initial on a
+//            plain tile when the firmware has no logo for that slot. Left out on a screen too
+//            short for it, so the amount and address are never squeezed.
 //   initial_selected_index     (int, optional)        overrides the default initial
 //            focus of 0 (navigation layer; Python selected_button).
 //   input.mode                 (string, optional)     "touch" | "hardware" input-mode
@@ -57,6 +61,7 @@
 
 #include <stdexcept>          // std::runtime_error (required-field validation)
 #include <string>             // std::string
+#include <algorithm>          // std::max
 
 using json = nlohmann::json;
 
@@ -110,6 +115,43 @@ void psbt_address_details_screen(void *ctx_json) {
     lv_obj_set_style_pad_row(screen.upper_body, COMPONENT_PADDING, LV_PART_MAIN);
     if (screen.button_list_spacer) lv_obj_set_flex_grow(screen.button_list_spacer, 0);
 
+    // 0. ECX Signer: the sidechain's logo, or its initial on a plain tile (as on the
+    //    eCash Meter site's navigation row), so a deposit's destination is recognisable.
+    lv_obj_t *drivechain_badge = nullptr;
+    if (cfg.contains("drivechain") && cfg["drivechain"].is_object()) {
+        const json &drivechain = cfg["drivechain"];
+        const int slot = drivechain.value("slot", -1);
+        const std::string name = drivechain.contains("name") && drivechain["name"].is_string()
+                                     ? drivechain["name"].get<std::string>() : std::string();
+        const lv_image_dsc_t *logo = drivechain_logo_for_active_profile(slot);
+        if (logo != nullptr) {
+            drivechain_badge = lv_image_create(screen.upper_body);
+            lv_image_set_src(drivechain_badge, logo);
+        } else if (!name.empty()) {
+            const int32_t side = 40 * active_profile().px_multiplier / 100;   // same size as the logos
+            drivechain_badge = lv_obj_create(screen.upper_body);
+            lv_obj_remove_style_all(drivechain_badge);
+            lv_obj_set_size(drivechain_badge, side, side);
+            lv_obj_set_style_radius(drivechain_badge, side / 5, LV_PART_MAIN);
+            lv_obj_set_style_bg_color(drivechain_badge, lv_color_hex(0x0f0f0f), LV_PART_MAIN);
+            lv_obj_set_style_bg_opa(drivechain_badge, LV_OPA_COVER, LV_PART_MAIN);
+            lv_obj_set_style_border_color(drivechain_badge, lv_color_hex(0x262626), LV_PART_MAIN);
+            lv_obj_set_style_border_width(drivechain_badge, std::max<int32_t>(1, side / 40), LV_PART_MAIN);
+            lv_obj_remove_flag(drivechain_badge, LV_OBJ_FLAG_SCROLLABLE);
+            // The name's first character (one UTF-8 code point), upper-cased if ASCII.
+            size_t length = 1;
+            const unsigned char lead = (unsigned char)name[0];
+            if (lead >= 0xF0) length = 4; else if (lead >= 0xE0) length = 3; else if (lead >= 0xC0) length = 2;
+            std::string initial = name.substr(0, length);
+            if (length == 1 && initial[0] >= 'a' && initial[0] <= 'z') initial[0] = (char)(initial[0] - 'a' + 'A');
+            lv_obj_t *letter = lv_label_create(drivechain_badge);
+            lv_label_set_text(letter, initial.c_str());
+            lv_obj_set_style_text_font(letter, &TOP_NAV_TITLE_FONT, LV_PART_MAIN);
+            lv_obj_set_style_text_color(letter, lv_color_hex(0xa3a3a3), LV_PART_MAIN);
+            lv_obj_center(letter);
+        }
+    }
+
     // 1. Send-amount headline (Python: BtcAmount) via the shared PSBT amount
     //    builder — it maps btc_amount.network to the coin-icon color and renders
     //    the host-formatted display strings. Skipped when absent (optional by
@@ -130,6 +172,20 @@ void psbt_address_details_screen(void *ctx_json) {
     address_opts.accent_color = network_color(resolve_address_network(cfg, address));   // head/tail = network color
     address_opts.base_color   = SEEDSIGNER_ICON_COLOR_DEFAULT;                           // -> LABEL_FONT_COLOR (gray prefix + middle)
     formatted_address(screen.upper_body, &address_opts);
+
+    // ECX Signer: drop the sidechain badge again if the screen is too short for it.
+    if (drivechain_badge != nullptr) {
+        lv_obj_update_layout(screen.screen);
+        int32_t content_height = 0;
+        const uint32_t count = lv_obj_get_child_count(screen.upper_body);
+        for (uint32_t i = 0; i < count; ++i) {
+            content_height += lv_obj_get_height(lv_obj_get_child(screen.upper_body, i));
+        }
+        content_height += (int32_t)(count - 1) * COMPONENT_PADDING;
+        if (content_height > lv_obj_get_content_height(screen.upper_body)) {
+            lv_obj_delete(drivechain_badge);
+        }
+    }
 
     // --- Navigation + load ---
 

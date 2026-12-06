@@ -1073,6 +1073,24 @@
           "btc_amount": { "primary": "841,234", "unit": "tSats", "network": "R" },
           "address": "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080"
         }
+      },
+      {
+        "name": "drivechain_deposit_logo",
+        "context": {
+          "top_nav": { "title": "Deposit to Flush", "show_back_button": true },
+          "btc_amount": { "primary": "0.05", "unit": "ecx", "network": "M" },
+          "address": "(example sidechain address)",
+          "drivechain": { "slot": 46, "name": "Flush" }
+        }
+      },
+      {
+        "name": "drivechain_deposit_initial",
+        "context": {
+          "top_nav": { "title": "Deposit to Solana", "show_back_button": true },
+          "btc_amount": { "primary": "0.05", "unit": "ecx", "network": "M" },
+          "address": "(example sidechain address)",
+          "drivechain": { "slot": 8, "name": "Solana" }
+        }
       }
     ]
   },

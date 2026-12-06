@@ -136,6 +136,25 @@ LV_IMAGE_DECLARE(btc_logo_img_200x);
 LV_IMAGE_DECLARE(ecx_coin_icon_img_200x);
 #endif
 
+// ECX Signer: sidechain logos by slot, one table per display profile, baked by
+// scripts/bake_drivechain_logos.py (sources: assets/drivechain_logos/SOURCES.md).
+typedef struct { int slot; const lv_image_dsc_t *image; } drivechain_logo_entry_t;
+#ifdef __cplusplus
+extern "C" {
+#endif
+#ifdef SUPPORT_DISPLAY_HEIGHT_240
+extern const drivechain_logo_entry_t drivechain_logos_img[];
+#endif
+#ifdef SUPPORT_DISPLAY_HEIGHT_320
+extern const drivechain_logo_entry_t drivechain_logos_img_133x[];
+#endif
+#ifdef SUPPORT_DISPLAY_HEIGHT_480
+extern const drivechain_logo_entry_t drivechain_logos_img_200x[];
+#endif
+#ifdef __cplusplus
+}
+#endif
+
 // ---------------------------------------------------------------------------
 // Display profile: all resolution-dependent layout constants and fonts
 // ---------------------------------------------------------------------------
@@ -226,6 +245,9 @@ const lv_image_dsc_t* btc_logo_for_active_profile();
 // ECX Signer: the eCash coin as an alpha-only (A8) icon, tinted at runtime with
 // the network colour — drawn beside amounts in place of the Bitcoin icon glyph.
 const lv_image_dsc_t* ecx_coin_icon_for_active_profile();
+// ECX Signer: the sidechain's logo at this profile's size (40px x px_multiplier), or
+// NULL if the sidechain in that slot has no logo (the caller then draws its initial).
+const lv_image_dsc_t* drivechain_logo_for_active_profile(int slot);
 
 // Mutable access to the active profile, for the font-registration seam
 // (font_registry.cpp) which repoints text-font pointers to install per-locale

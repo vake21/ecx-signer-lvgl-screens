@@ -450,6 +450,25 @@ const DisplayProfile& display_profile_at(int index) {
     return *profile_table[index].profile;
 }
 
+const lv_image_dsc_t* drivechain_logo_for_active_profile(int slot) {
+    const int px_mult = active_profile().px_multiplier;
+    const drivechain_logo_entry_t *table = NULL;
+#ifdef SUPPORT_DISPLAY_HEIGHT_480
+    if (px_mult == PX_MULTIPLIER_200) table = drivechain_logos_img_200x;  // 80px
+#endif
+#ifdef SUPPORT_DISPLAY_HEIGHT_320
+    if (px_mult == PX_MULTIPLIER_133) table = drivechain_logos_img_133x;  // 53px
+#endif
+#ifdef SUPPORT_DISPLAY_HEIGHT_240
+    if (px_mult == PX_MULTIPLIER_100) table = drivechain_logos_img;       // 40px
+#endif
+    if (table == NULL) return NULL;
+    for (; table->image != NULL; ++table) {
+        if (table->slot == slot) return table->image;
+    }
+    return NULL;
+}
+
 const lv_image_dsc_t* ecx_coin_icon_for_active_profile() {
     const int px_mult = active_profile().px_multiplier;
 #ifdef SUPPORT_DISPLAY_HEIGHT_480

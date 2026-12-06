@@ -101,6 +101,9 @@ list(APPEND srcs
     "images/ecx_coin_icon_img_133x.c"
     "images/btc_logo_img_200x.c"
     "images/ecx_coin_icon_img_200x.c"
+    "images/drivechain_logos_img.c"
+    "images/drivechain_logos_img_133x.c"
+    "images/drivechain_logos_img_200x.c"
 )
 
 # Per-screen entry-point TUs (screens/*_screen.cpp), globbed from the one shared
