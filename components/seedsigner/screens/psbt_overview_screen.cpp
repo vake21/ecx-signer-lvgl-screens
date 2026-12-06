@@ -80,6 +80,11 @@
 //   has_op_return             (bool, default false)  adds the OP_RETURN output row.
 //   animate                   (bool, default true)   false renders the static
 //            diagram only (no pulse lines, no timer) — still-screenshot mode.
+//   input_rows                (array of strings, optional)  ECX Signer: when non-empty,
+//            the input column's rows verbatim, replacing the numbered "input N" rows
+//            (e.g. "your input" / "sidechain treasury" for a drivechain deposit).
+//   output_rows               (array of strings, optional)  ECX Signer: likewise for the
+//            output column, replacing the recipient / fee / OP_RETURN / change rows.
 //   labels                    (object, optional)     translated chart-label templates
 //            ({} = the number slot): input_n, one_input, recipient_n, recipient_1,
 //            recipient_singular, ellipsis_series, self_transfer, fee, op_return,
@@ -446,6 +451,19 @@ void psbt_overview_screen(void *ctx_json) {
         }
     }
 
+    // ECX Signer: host-supplied rows that replace the generated columns (empty = generated).
+    auto string_rows = [&](const char *key) -> std::vector<std::string> {
+        std::vector<std::string> rows;
+        if (cfg.contains(key) && cfg[key].is_array()) {
+            for (const auto &row : cfg[key]) {
+                if (row.is_string()) rows.push_back(row.get<std::string>());
+            }
+        }
+        return rows;
+    };
+    const std::vector<std::string> input_rows  = string_rows("input_rows");
+    const std::vector<std::string> output_rows = string_rows("output_rows");
+
     // Chart-label templates: cfg["labels"] with English fallbacks. CONTENT-POLICY
     // FLAG (docs/screen-conformance-spec.md §5): these are user-visible strings
     // with baked English defaults, retained because no scenario supplies `labels`
@@ -623,6 +641,25 @@ void psbt_overview_screen(void *ctx_json) {
             destination_text_width = std::max(destination_text_width, text_width(row_text));
         }
 
+        // ECX Signer: use the host's rows (e.g. "your input" / "sidechain treasury") when
+        // both columns fit beside a minimal diagram; on a screen too small for them, keep
+        // the generated rows rather than overlap the labels.
+        if (!input_rows.empty() || !output_rows.empty()) {
+            const std::vector<std::string> custom_inputs  = input_rows.empty() ? inputs_column : input_rows;
+            const std::vector<std::string> custom_outputs = output_rows.empty() ? destination_column : output_rows;
+            int32_t custom_inputs_width = 0, custom_outputs_width = 0;
+            for (const auto &row_text : custom_inputs)  custom_inputs_width  = std::max(custom_inputs_width, text_width(row_text));
+            for (const auto &row_text : custom_outputs) custom_outputs_width = std::max(custom_outputs_width, text_width(row_text));
+            const int32_t needed = 2 * edge_padding + custom_inputs_width + custom_outputs_width + 2 * text_gap
+                                 + 2 * curve_width_min + center_bar_floor;
+            if (needed <= display_width) {
+                inputs_column          = custom_inputs;
+                destination_column     = custom_outputs;
+                max_inputs_text_width  = custom_inputs_width;
+                destination_text_width = custom_outputs_width;
+            }
+        }
+
         // Horizontal solve pass — two regimes:
         //   Centered (the common case, and preferred): the pictogram is symmetric
         //   about the screen midline; the per-half room is capped by the WIDER text
@@ -751,7 +788,7 @@ void psbt_overview_screen(void *ctx_json) {
             psbt_overview_float_point_t start_point = { (float)input_start_x, row_center };
             psbt_overview_float_point_t hub         = { (float)center_bar_x, vertical_center_float };   // input hub = left end of the center bar
             pvec<psbt_overview_float_point_t> float_curve;
-            if (num_inputs == 1) float_curve = { start_point, hub };   // one input: a straight segment
+            if (num_input_rows == 1) float_curve = { start_point, hub };   // one input: a straight segment
             else                 float_curve = psbt_overview_branch(start_point, hub, 2 * PSBT_OVERVIEW_CURVE_STEPS);
             ctx->input_points.push_back(psbt_overview_to_precise(
                 psbt_overview_snap_curve(float_curve, vertical_center, vertical_center_float)));
