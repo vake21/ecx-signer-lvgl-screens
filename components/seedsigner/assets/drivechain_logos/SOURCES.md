@@ -12,8 +12,20 @@ property and is used here only to identify that sidechain.
 | 98 | zSide | zside.png | https://raw.githubusercontent.com/LayerTwo-Labs/bitwindow/master/zside/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png |
 | 130 | FreeBank | freebank.png | https://raw.githubusercontent.com/mbdrivechains/freebank-app/main/src-tauri/icons/src/freebank-1024.png |
 
-No logo of their own was found (checked 2026-12-02) for Solana (8), Elements+ (24),
-Shuttle (47), Sidepot (88) or Tally (131); the screen shows their initial on a plain tile.
+## Placeholders
+
+No logo of their own was found (checked 2026-12-02) for these, so ECX Signer draws a
+placeholder of its own (scripts/draw_placeholder_logos.py). They are not the projects'
+marks; replace each with the project's own logo once it publishes one.
+
+| Slot | Chain | File | Drawn as |
+|---|---|---|---|
+| 8 | Solana | solana-placeholder.png | A sun ("sol"): the sidechain runs a Solana execution layer |
+| 24 | Elements+ | elementsplus-placeholder.png | A periodic-table tile "E+", atomic number 24 (its slot): it runs Elements |
+| 47 | Shuttle | shuttle-placeholder.png | A shuttle lifting off, from the name (no description found) |
+| 88 | Sidepot | sidepot-placeholder.png | Two poker chips, a pot and a side pot, from the name (its spec page could not be read) |
+
+Tally (131) has neither; the screen shows its initial on a plain tile.
 
 To add one: put a square PNG here, add it to LOGOS in scripts/bake_drivechain_logos.py,
 list its source above and re-run the script.

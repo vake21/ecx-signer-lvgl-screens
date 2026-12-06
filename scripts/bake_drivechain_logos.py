@@ -17,7 +17,10 @@ ASSETS = os.path.join(ROOT, "components", "seedsigner", "assets", "drivechain_lo
 IMAGES = os.path.join(ROOT, "components", "seedsigner", "images")
 
 # slot -> file in ASSETS
-LOGOS = {9: "thunder.png", 46: "flush.png", 98: "zside.png", 130: "freebank.png"}
+LOGOS = {9: "thunder.png", 46: "flush.png", 98: "zside.png", 130: "freebank.png",
+         # Placeholders drawn by scripts/draw_placeholder_logos.py until these projects publish their own
+         8: "solana-placeholder.png", 24: "elementsplus-placeholder.png",
+         47: "shuttle-placeholder.png", 88: "sidepot-placeholder.png"}
 
 # suffix -> logo side in px: 40 at the 240-height base, scaled by the profile's px_multiplier
 PROFILES = {"": 40, "_133x": 53, "_200x": 80}

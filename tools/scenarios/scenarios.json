@@ -1086,10 +1086,10 @@
       {
         "name": "drivechain_deposit_initial",
         "context": {
-          "top_nav": { "title": "Deposit to Solana", "show_back_button": true },
+          "top_nav": { "title": "Deposit to Tally", "show_back_button": true },
           "btc_amount": { "primary": "0.05", "unit": "ecx", "network": "M" },
           "address": "(example sidechain address)",
-          "drivechain": { "slot": 8, "name": "Solana" }
+          "drivechain": { "slot": 131, "name": "Tally" }
         }
       }
     ]
